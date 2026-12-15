@@ -45,7 +45,7 @@ So "every server-side handler" comes down to serving the page with those headers
 | `audit:operations` | `scripts/audit-current-operations.mjs` | `web/scripts/audit-current-operations.ts` in CI | Adapted (below) |
 | `sync-dash-ui` | `scripts/sync-dash-ui.mjs` | `web/scripts/sync-dash-ui.ts` | Ported, type-checked; not run here (it needs a dash checkout with its node_modules) |
 | ESLint | `eslint` with `eslint-config-next` | not ported: those rules are for React and Next.js; `tsc` runs in strict mode with unused-code checks | Dropped |
-| release-please | release PRs and auto-merge on `main` | not ported | Owner decision (below) |
+| release-please | release PRs and auto-merge on `main` | `.github/workflows/release.yml` after CI passes on `main`; bumps `server/Cargo.toml`, `server/Cargo.lock` and `web/package.json` together | Same |
 | Deploy files | none in the repository | `deploy/` examples (systemd, nginx) | New |
 
 ## Choices worth knowing
@@ -77,16 +77,14 @@ Both audits are TypeScript scripts with the same checks.
 
 ## Not ported, or partial
 
-- **release-please.** The source released with release-please (version bumps, CHANGELOG, a GitHub release, auto-merge of the release PR). Its configuration targets the Next.js `package.json`; this repository has two version files (`server/Cargo.toml`, `web/package.json`). Releases need a decision before they are set up again.
 - **ESLint.** Not ported (React and Next.js rules); TypeScript strict mode and the audits stay.
-- **CHANGELOG.** The history stays in KmerHosting/admin-dash; this repository starts at the port.
+- **CHANGELOG.** The history stays in KmerHosting/admin-dash; release-please starts this repository's `CHANGELOG.md` at the first release after 0.22.0.
 - **`sync-dash-ui.ts`** is ported and type-checked but was not run during the port: no dash checkout with node_modules was available. The committed `dash-ui.generated.css` is the source's file.
 - **Browser testing.** The interface builds, type-checks and passes its tests and audits; it was not exercised in a browser against a live Supabase project during the port.
 
 ## Owner decisions
 
-- **CI runner.** The source CI ran on a self-hosted runner (`[self-hosted, kh-ubuntu-24.04]`); the port's CI uses GitHub's `ubuntu-24.04` runner. Change `runs-on` back if the self-hosted runner should be used.
-- **Releases.** Whether to bring back release-please, and for which version file.
+- **CI runner.** The source CI ran on a self-hosted runner (`[self-hosted, kh-ubuntu-24.04]`); as the owner chose, the port's CI and releases run on GitHub's `ubuntu-24.04` runner only.
 - **Deploy.** `deploy/` holds examples only (a hardened systemd unit on 127.0.0.1:3000 and an nginx site for admin.dash.kmerhosting.com with certbot paths). Nothing was deployed.
 - **HSTS.** Neither the Next.js app nor the nginx example sets `Strict-Transport-Security`; add it in nginx if wanted.
 
