@@ -1,0 +1,38 @@
+[package]
+name = "kmerhosting-admin-dash"
+version = "0.22.0"
+edition = "2024"
+publish = false
+description = "KmerHosting Admin Dash: serves the internal operations console (admin.dash.kmerhosting.com)"
+license = "AGPL-3.0-only"
+repository = "https://github.com/KmerHosting/admin-dash-rust"
+build = "build.rs"
+
+[lib]
+name = "admin_dash"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kmerhosting-admin-dash"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+flate2 = "1.1.11"
+tokio = { version = "1.54.2", features = ["macros", "net", "rt-multi-thread", "signal"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
+
+[build-dependencies]
+flate2 = "1.1.11"
+
+[dev-dependencies]
+http-body-util = "0.1.5"
+tower = { version = "0.5.3", features = ["util"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

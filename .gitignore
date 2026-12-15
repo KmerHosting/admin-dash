@@ -1,0 +1,13 @@
+# Rust
+server/target/
+
+# Web
+web/node_modules/
+web/dist/
+*.tsbuildinfo
+
+# Local environment
+.env*
+!.env.example
+
+.DS_Store
