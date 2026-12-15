@@ -1,0 +1,40 @@
+# Example systemd unit for the Admin Dash binary. New with the Rust port: the Next.js repository
+# had no deploy files. Adjust the paths to the server, then:
+#   install -m 0755 server/target/release/kmerhosting-admin-dash /usr/local/bin/
+#   install -m 0644 deploy/kmerhosting-admin-dash.service /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now kmerhosting-admin-dash
+#
+# The interface (web/dist) is compiled into the binary, so nothing else is copied. The Supabase URL
+# and publishable key are build-time values (NEXT_PUBLIC_*), not read here.
+[Unit]
+Description=KmerHosting Admin Dash (admin.dash.kmerhosting.com)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+ExecStart=/usr/local/bin/kmerhosting-admin-dash
+# Same variables and port as the Next.js standalone server; only nginx on this host reaches it.
+Environment=PORT=3000
+Environment=HOSTNAME=127.0.0.1
+Environment=RUST_LOG=info
+Restart=on-failure
+RestartSec=2
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target
