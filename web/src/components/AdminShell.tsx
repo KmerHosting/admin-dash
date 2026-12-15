@@ -3,6 +3,7 @@
 // account menu. Carbon components (HeaderName, Button, StructuredList, Tile, Tag); the layout
 // classes (.header-panel-*, .account-menu*, .support-quick-actions, .profile-avatar) come from the
 // dash layer in src/styles/dash-ui.generated.css.
+import { dashUrl } from '../lib/app-urls';
 import { For, Show, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { Activity, Asleep, Button, Close, DocumentIcon, Earth, HeaderName, Launch, Light, Logout, StructuredList, StructuredListCell, StructuredListRow, Tag, Tile } from '@/carbon';
@@ -39,7 +40,7 @@ function PanelClose(props: { onClose: () => void }) {
 }
 
 const HELP_ACTIONS = [
-  { label: 'Open the customer Dashboard', href: 'https://dash.kmerhosting.com', icon: Launch },
+  { label: 'Open the customer Dashboard', href: dashUrl, icon: Launch },
   { label: 'Open the website', href: 'https://kmerhosting.com', icon: Earth },
   { label: 'Open the documentation', href: 'https://kmerhosting.com/docs', icon: DocumentIcon },
   { label: 'System status', href: 'https://status.kmerhosting.com', icon: Activity },
@@ -118,7 +119,7 @@ export function AccountMenu(props: { name: string; email: string; role: string; 
         <small>{props.role === 'admin' ? 'Full access to customers, billing and settings' : 'Read-only: changes are disabled'}</small>
       </Tile>
       <ul class="account-menu__list">
-        <li><Button kind="ghost" size="md" renderIcon={Launch} href="https://dash.kmerhosting.com" target="_blank" rel="noreferrer">Customer Dashboard</Button></li>
+        <li><Button kind="ghost" size="md" renderIcon={Launch} href={dashUrl} target="_blank" rel="noreferrer">Customer Dashboard</Button></li>
         <li><Button kind="ghost" size="md" renderIcon={props.isDark ? Light : Asleep} onClick={() => props.onToggleTheme()}>{props.isDark ? 'Use light theme' : 'Use dark theme'}</Button></li>
       </ul>
       <div class="account-menu__footer">

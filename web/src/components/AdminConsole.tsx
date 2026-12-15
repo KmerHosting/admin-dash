@@ -1,3 +1,4 @@
+import { appUrl, dashUrl } from '../lib/app-urls';
 import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, onMount, Show, Switch, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { useConfirm } from './ConfirmDialog';
@@ -303,7 +304,7 @@ export function AdminConsole(props: { session: SessionResponse; onSignOut: () =>
     const user = selected();
     if (!user) return;
     setImpersonatingId(user.id);
-    try { const result = await authRequest<ImpersonationStartResponse>('/admin/impersonate', { userId: user.id }); window.open(result.authorizeUrl, '_blank', 'noopener,noreferrer'); }
+    try { const result = await authRequest<ImpersonationStartResponse>('/admin/impersonate', { userId: user.id }); window.open(appUrl(result.authorizeUrl), '_blank', 'noopener,noreferrer'); }
     catch (reason) { setError(errorText(reason, 'Unable to start impersonation.')); setImpersonatingId(null); }
   };
   const remindRenewal = (renewal: Renewal) => {
@@ -328,7 +329,7 @@ export function AdminConsole(props: { session: SessionResponse; onSignOut: () =>
   const paletteItems = createMemo<PaletteItem[]>(() => [
     ...(canWrite() ? [{ id: 'action:create', group: 'actions' as const, label: 'Create customer', keywords: 'new account add', run: () => { navigate('users'); setDialog('create'); } }] : []),
     { id: 'action:theme', group: 'actions', label: isDark() ? 'Use light theme' : 'Use dark theme', keywords: 'theme dark light', run: toggleTheme },
-    { id: 'action:dash', group: 'actions', label: 'Open the customer Dashboard', keywords: 'dash customer', run: () => window.open('https://dash.kmerhosting.com', '_blank', 'noopener,noreferrer') },
+    { id: 'action:dash', group: 'actions', label: 'Open the customer Dashboard', keywords: 'dash customer', run: () => window.open(dashUrl, '_blank', 'noopener,noreferrer') },
     ...navigationGroups.flatMap((group) => group.keys.map((key) => ({ id: `page:${key}`, group: 'pages' as const, label: navLabel(key), hint: group.label, keywords: `${sections[key].title} ${sections[key].description}`, run: () => navigate(key) }))),
     ...users().map((user) => ({ id: `customer:${user.id}`, group: 'customers' as const, label: user.full_name || user.email, hint: user.email, keywords: `${user.email} ${user.company_name || ''}`, run: () => openCustomer(user) })),
   ]);

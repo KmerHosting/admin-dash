@@ -1,0 +1,34 @@
+# Test copy of the Admin Dash (admin-test.kmerhosting.com). See DEPLOY-TEST.md.
+# Separate unit, port and binary: it never touches kmerhosting-admin-dash.service.
+[Unit]
+Description=KmerHosting Admin Dash, test copy (admin-test.kmerhosting.com)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+ExecStart=/opt/kmerhosting-test/bin/kmerhosting-admin-dash
+# Test port; only nginx on this host reaches it.
+Environment=PORT=13000
+Environment=HOSTNAME=127.0.0.1
+Environment=RUST_LOG=info
+Restart=on-failure
+RestartSec=2
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target
