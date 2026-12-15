@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.23.1...v0.24.0) (2026-12-15)
+
+
+### Features
+
+* **deploy:** static release builds from GitHub, installed without a compiler ([330d56a](https://github.com/KmerHosting/admin-dash-rust/commit/330d56a8b02d14ec95625a001f53760b5fbec338))
+
 ## [0.23.1](https://github.com/KmerHosting/admin-dash-rust/compare/v0.23.0...v0.23.1) (2026-12-15)
 
 
