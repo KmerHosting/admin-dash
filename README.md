@@ -52,6 +52,7 @@ PORT=3000 HOSTNAME=127.0.0.1 ./target/release/kmerhosting-admin-dash
 
 `deploy/` holds a systemd unit and the nginx site of `admin.dash.kmerhosting.com`.
 [DEPLOY-TEST.md](DEPLOY-TEST.md) runs a copy on `admin-test.kmerhosting.com`.
+[DEPLOY-PROD.md](DEPLOY-PROD.md) is the step-by-step switch of production to this version, with rollback.
 
 ## License
 
