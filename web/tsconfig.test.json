@@ -1,0 +1,10 @@
+{
+  // bun test only: Bun compiles TSX itself, without Solid's compiler, so the tests load the
+  // components through Solid's hyperscript runtime. The tests call the components' plain helper
+  // functions and render nothing; the app is built by Vite with vite-plugin-solid.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "solid-js/h"
+  }
+}

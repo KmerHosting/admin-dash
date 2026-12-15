@@ -1,0 +1,568 @@
+import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, onMount, Show, Switch, type JSX } from 'solid-js';
+import { Dynamic } from 'solid-js/web';
+import { useConfirm } from './ConfirmDialog';
+import { FloatingToast } from './FloatingToast';
+import {
+  Button, Content, Header, HeaderGlobalAction, HeaderGlobalBar, HeaderMenuButton, HeaderPanel, InlineNotification, Layer, Search, SkeletonText, Select,
+  SideNav, SideNavDivider, SideNavItems, SideNavLink, SideNavMenu, SideNavMenuItem, SkipToContent, Table, TableBody, TableCell,
+  TableContainer, TableHead, TableHeader, TableRow, Tag,
+  Activity, Add, Asleep, ChartBar, Construction, Dash, Email, Help, Light, Locked,
+  Money, Notification, OpenPanelLeft, Partnership, Plug, Receipt, Renew, Report, SearchIcon, Security, TagIcon, UserMultiple, Wallet, Warning,
+  type IconComponent,
+} from '@/carbon';
+import { authRequest } from '@/lib/api';
+import type { AccountAnalysis, AdminActivity, AdminAffiliate, AdminAuthSession, AdminOverviewResponse, AdminPayment, AdminProductEvent, AdminSupportTicket, AdminUser, CreditEntry, ImpersonationStartResponse, OAuthClient, OAuthConnection, Renewal, SessionResponse } from '@/lib/admin-types';
+import { isDark, toggleTheme } from '@/lib/theme';
+import { CreateUserModal, CreditModal, EditUserModal, PasswordModal, ReminderModal, StatusModal } from './UserModals';
+import { McpConnectionsPanel } from './McpConnectionsPanel';
+import { MaintenancePanel } from './MaintenancePanel';
+import { OffersPanel } from './OffersPanel';
+import { PartnersPanel } from './PartnersPanel';
+import { AffiliateProgramPanel } from './AffiliateProgramPanel';
+import { ApiKeysPanel, CashbackPanel, DebtsPanel, DonationsPanel, NewsletterPanel } from './DataToolsPanels';
+import { RefundRequestsPanel } from './RefundRequestsPanel';
+import { UserDetail, type UserDialog } from './UserDetail';
+import { AdminAccountAnalysisView } from './ServiceAnalysis';
+import { AuditLogPanel } from './AuditLogPanel';
+import { CustomPlansPanel } from './CustomPlansPanel';
+import { PaymentsHealthPanel } from './PaymentsHealthPanel';
+import { ExportCsvButton, TruncationNotice } from './ListTools';
+import { CanWriteProvider } from '@/lib/permissions';
+import { formatDate, formatUsdMicros, statusTag } from '@/lib/format';
+import { AccountMenu, AttentionPanel, type AttentionItem, BrandHeaderName, HelpPanel, ProfileAvatar, SectionHeading } from './AdminShell';
+import { CommandPalette, type PaletteItem, onPaletteShortcut } from './CommandPalette';
+import { EventsPanel, OperationsOverview, PaymentsPanel, ReferralsPanel, SessionsPanel, SupportPanel } from './OperationsPanels';
+
+const sections = {
+  overview: { title: 'Overview', description: 'Live operational health across accounts, services, billing, support and security.', icon: Dash },
+  users: { title: 'Customers', description: 'Create, update, suspend and review central customer accounts.', icon: UserMultiple },
+  services: { title: 'Services', description: 'Review every customer service in one unified inventory.', icon: Dash },
+  partners: { title: 'Partners', description: 'Review partner applications from kmerhosting.com/partners/apply, send agreements to sign online, countersign them and manage official partners.', icon: Partnership },
+  payments: { title: 'Payments', description: 'Review account-credit top-ups, gateways, methods and failures.', icon: Receipt },
+  paymentsHealth: { nav: 'Payments health', title: 'Payments health', description: 'Failed payments and top-ups, and account deletion requests.', icon: Warning },
+  debts: { title: 'Debts', description: 'Outstanding customer balances in USD: record a debt, mark it settled or forgive it. Open debts block renewals.', icon: Money },
+  apiKeys: { title: 'Customer API keys', description: 'Every customer API key with its usage over the last 30 days. Revoke a leaked or abused key.', icon: Plug },
+  newsletter: { title: 'Newsletter subscribers', description: 'Subscribers of the newsletter: search, export and unsubscribe on request.', icon: Email },
+  donations: { title: 'Donations', description: 'Donations received through the support button, by gateway and status.', icon: Money },
+  cashback: { title: 'Spending cashback', description: '5% cashback after $200 of spending in 12 months: cycles in progress, awards paid and cashback still due.', icon: ChartBar },
+  renewals: { title: 'Upcoming renewals', description: 'Unified renewal queue for all customer services.', icon: Renew },
+  offers: { nav: 'Offers and banners', title: 'Promo codes, offers and banners', description: 'Create promo codes for chosen services and dates, give a plan free to a person by email, follow every use, and set the banner shown on the website, the Dashboard and LXC.', icon: TagIcon },
+  customPlans: { nav: 'Custom plans', title: 'Custom plans', description: 'Build an LXC server with its own size, price and features for one customer.', icon: TagIcon },
+  referrals: { title: 'Referrals', description: 'Customer referral program: referral links, welcome credits, commission state and referral liability.', icon: ChartBar },
+  refunds: { title: 'Refund requests', description: 'Review 30-day money-back guarantee requests from customers and credit approved refunds to their account balance.', icon: Receipt },
+  affiliates: { title: 'Affiliates', description: 'Affiliate program for promoters: review applications from kmerhosting.com/affiliates/apply, set commission rates and pay out commissions.', icon: Money },
+  support: { title: 'Support requests', description: 'Review support requests submitted from the central customer dash.', icon: Email },
+  events: { title: 'Customer events', description: 'Recent product notifications, lifecycle events and customer-facing warnings.', icon: Notification },
+  activity: { title: 'Delivery activity', description: 'System reminders and outbound email recorded during the last seven days.', icon: Activity },
+  security: { title: 'Active sessions', description: 'Inspect and revoke active customer Supabase Auth sessions.', icon: Locked },
+  audit: { title: 'Audit log', description: 'Who did what: administrative and security actions recorded by the platform.', icon: Report },
+  oauth: { title: 'MCP connections', description: 'Review and revoke user-authorized ChatGPT, Claude and Gemini connections.', icon: Plug },
+  maintenance: { title: 'Maintenance', description: 'Put the website, the customer Dashboard or the LXC platform in maintenance, with a reason and an expected return time.', icon: Construction },
+} as const;
+
+type SectionKey = keyof typeof sections;
+type Dialog = UserDialog;
+const LIST_LIMIT = 500;
+const limits = [10, 25, 50, 100, 250, 500, 1000];
+const navigationGroups: Array<{ label: string; icon: IconComponent; keys: SectionKey[] }> = [
+  { label: 'Operations', icon: Dash, keys: ['overview', 'maintenance'] },
+  { label: 'Customers and services', icon: UserMultiple, keys: ['users', 'services', 'partners'] },
+  { label: 'Billing', icon: Wallet, keys: ['payments', 'paymentsHealth', 'debts', 'renewals', 'offers', 'customPlans', 'referrals', 'affiliates', 'donations', 'cashback', 'refunds'] },
+  { label: 'Customer operations', icon: Email, keys: ['support', 'events', 'activity', 'newsletter'] },
+  { label: 'Security and integrations', icon: Security, keys: ['security', 'audit', 'oauth', 'apiKeys'] },
+];
+const sideNavModeStorageKey = 'kmerhosting_admin_sidenav_mode';
+/** Sections that render one self-loading panel under the section heading. */
+const panelSections: SectionKey[] = ['maintenance', 'debts', 'apiKeys', 'newsletter', 'donations', 'cashback', 'offers', 'customPlans', 'partners', 'affiliates', 'refunds', 'audit', 'paymentsHealth'];
+const renewalLimits = limits.map((limit) => ({ value: String(limit), text: `Next ${limit}` }));
+const activityLimits = limits.map((limit) => ({ value: String(limit), text: `Show ${limit}` }));
+
+/** Sidebar label: a short one where the page title is too long for the sidebar. */
+function navLabel(key: SectionKey) {
+  const section: { title: string; nav?: string } = sections[key];
+  return section.nav ?? section.title;
+}
+
+const errorText = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
+
+export { SectionHeading };
+
+export function AdminConsole(props: { session: SessionResponse; onSignOut: () => void }) {
+  const confirm = useConfirm();
+  const canWrite = () => props.session.user.role === 'admin';
+  // Same sidebar behaviour as the customer Dashboard: open on desktop unless the admin closed it
+  // to the compact rail with the toggle at the top of the sidebar; a menu on smaller screens. The
+  // first render draws the desktop layout with the sidebar open, so nothing jumps.
+  const [sideNavMode, setSideNavMode] = createSignal<'auto' | 'pinned'>('pinned');
+  const [compactSideNav, setCompactSideNav] = createSignal(false);
+  const [sideNavReady, setSideNavReady] = createSignal(false);
+  const [isSideNavExpanded, setIsSideNavExpanded] = createSignal(false);
+  const onClickSideNavExpand = () => setIsSideNavExpanded((value) => !value);
+  onMount(() => {
+    const media = window.matchMedia('(max-width: 65.99rem)');
+    const sync = () => {
+      setCompactSideNav(media.matches);
+      setSideNavMode(media.matches || window.localStorage.getItem(sideNavModeStorageKey) === 'auto' ? 'auto' : 'pinned');
+      setSideNavReady(true);
+    };
+    sync();
+    media.addEventListener('change', sync);
+    onCleanup(() => media.removeEventListener('change', sync));
+  });
+  // Header panels (help, notifications, account) and the search palette, as in the dash.
+  const [activeHeaderPanel, setActiveHeaderPanel] = createSignal<'help' | 'notifications' | 'account' | null>(null);
+  const [paletteOpen, setPaletteOpen] = createSignal(false);
+  onPaletteShortcut(() => setPaletteOpen(true));
+  let headerPanelRef: HTMLDivElement | undefined;
+  let headerTriggersRef: HTMLDivElement | undefined;
+  createEffect(() => {
+    if (!activeHeaderPanel()) return;
+    const inside = (target: EventTarget | null) => target instanceof Node && Boolean(headerPanelRef?.contains(target) || headerTriggersRef?.contains(target));
+    const closeOutside = (event: PointerEvent | FocusEvent) => { if (!inside(event.target)) setActiveHeaderPanel(null); };
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setActiveHeaderPanel(null); };
+    document.addEventListener('pointerdown', closeOutside, true);
+    document.addEventListener('focusin', closeOutside, true);
+    document.addEventListener('keydown', closeOnEscape);
+    onCleanup(() => {
+      document.removeEventListener('pointerdown', closeOutside, true);
+      document.removeEventListener('focusin', closeOutside, true);
+      document.removeEventListener('keydown', closeOnEscape);
+    });
+  });
+  const sideNavPinned = () => sideNavMode() === 'pinned' && !compactSideNav();
+  const [users, setUsers] = createSignal<AdminUser[]>([]);
+  const [renewals, setRenewals] = createSignal<Renewal[]>([]);
+  const [activity, setActivity] = createSignal<AdminActivity[]>([]);
+  const [oauthClients, setOauthClients] = createSignal<OAuthClient[]>([]);
+  const [oauthConnections, setOauthConnections] = createSignal<OAuthConnection[]>([]);
+  const [overview, setOverview] = createSignal<AdminOverviewResponse | null>(null);
+  const [payments, setPayments] = createSignal<AdminPayment[]>([]);
+  const [paymentsTotal, setPaymentsTotal] = createSignal<number | null>(null);
+  const [usersTotal, setUsersTotal] = createSignal<number | null>(null);
+  const [supportTickets, setSupportTickets] = createSignal<AdminSupportTicket[]>([]);
+  const [affiliates, setAffiliates] = createSignal<AdminAffiliate[]>([]);
+  const [productEvents, setProductEvents] = createSignal<AdminProductEvent[]>([]);
+  const [authSessions, setAuthSessions] = createSignal<AdminAuthSession[]>([]);
+  const [revokingSessionId, setRevokingSessionId] = createSignal<string | null>(null);
+  const [overviewLoading, setOverviewLoading] = createSignal(true);
+  const [renewalLimit, setRenewalLimit] = createSignal(50);
+  const [activityLimit, setActivityLimit] = createSignal(250);
+  const [activeSection, setActiveSection] = createSignal<SectionKey>('overview');
+  const [selectedId, setSelectedId] = createSignal<string | null>(null);
+  const [selectedRenewal, setSelectedRenewal] = createSignal<Renewal | null>(null);
+  const [query, setQuery] = createSignal('');
+  const [dialog, setDialog] = createSignal<Dialog>(null);
+  const [history, setHistory] = createSignal<CreditEntry[]>([]);
+  const [historyLoading, setHistoryLoading] = createSignal(false);
+  const [analysis, setAnalysis] = createSignal<AccountAnalysis | null>(null);
+  const [analysisLoading, setAnalysisLoading] = createSignal(false);
+  const [loading, setLoading] = createSignal(true);
+  const [impersonatingId, setImpersonatingId] = createSignal<string | null>(null);
+  const [error, setError] = createSignal<string | null>(null);
+  const [notice, setNotice] = createSignal<string | null>(null);
+
+  const loadUsers = async () => {
+    const result = await authRequest<{ users: AdminUser[]; total?: number }>('/admin/users', {});
+    setUsers(result.users);
+    setUsersTotal(typeof result.total === 'number' ? result.total : null);
+  };
+  const loadRenewals = async (limit: number) => {
+    const result = await authRequest<{ renewals: Renewal[] }>('/admin/renewals', { limit });
+    setRenewals(result.renewals);
+  };
+  const loadActivity = async (limit: number) => {
+    const result = await authRequest<{ activity: AdminActivity[] }>('/admin/activity', { limit });
+    setActivity(result.activity);
+  };
+  const loadOAuth = async () => {
+    const result = await authRequest<{ clients: OAuthClient[]; tokens: OAuthConnection[] }>('/admin/oauth/connections', {});
+    setOauthClients(result.clients); setOauthConnections(result.tokens);
+  };
+  const loadOverview = async () => {
+    setOverviewLoading(true);
+    try { setOverview(await authRequest<AdminOverviewResponse>('/admin/overview', {})); }
+    finally { setOverviewLoading(false); }
+  };
+  const loadPayments = async () => {
+    const result = await authRequest<{ payments: AdminPayment[]; total?: number }>('/admin/payments', { limit: LIST_LIMIT });
+    setPayments(result.payments);
+    setPaymentsTotal(typeof result.total === 'number' ? result.total : null);
+  };
+  const loadSupport = async () => {
+    const result = await authRequest<{ tickets: AdminSupportTicket[] }>('/admin/support', { limit: 500 });
+    setSupportTickets(result.tickets);
+  };
+  const loadAffiliates = async () => {
+    const result = await authRequest<{ affiliates: AdminAffiliate[] }>('/admin/affiliates', {});
+    setAffiliates(result.affiliates);
+  };
+  const loadEvents = async () => {
+    const result = await authRequest<{ events: AdminProductEvent[] }>('/admin/events', { limit: 500 });
+    setProductEvents(result.events);
+  };
+  const loadSessions = async () => {
+    const result = await authRequest<{ sessions: AdminAuthSession[] }>('/admin/sessions', {});
+    setAuthSessions(result.sessions);
+  };
+
+  onMount(() => {
+    Promise.all([loadOverview(), loadUsers()])
+      .catch((reason) => setError(errorText(reason, 'Unable to load administration data.')))
+      .finally(() => setLoading(false));
+    const requested = window.location.hash.replace(/^#/, '') as SectionKey;
+    if (requested && Object.prototype.hasOwnProperty.call(sections, requested)) setActiveSection(requested);
+  });
+
+  // Each list section loads when it is opened, and again when its row limit changes.
+  createEffect(on([activeSection, renewalLimit, activityLimit], ([section, renewalRows, activityRows]) => {
+    const loaders: Partial<Record<SectionKey, () => Promise<void>>> = {
+      payments: loadPayments,
+      renewals: () => loadRenewals(renewalRows),
+      support: loadSupport,
+      referrals: loadAffiliates,
+      events: loadEvents,
+      activity: () => loadActivity(activityRows),
+      security: loadSessions,
+      oauth: loadOAuth,
+    };
+    const loader = loaders[section];
+    if (!loader) return;
+    void loader().catch((reason) => setError(errorText(reason, 'Unable to load this administration section.')));
+  }));
+
+  const selected = createMemo(() => users().find((user) => user.id === selectedId()) || null);
+  createEffect(on([activeSection, selectedId], ([section, id]) => {
+    if (!id || section === 'services') return;
+    setHistoryLoading(true);
+    authRequest<{ entries: CreditEntry[] }>('/admin/credit/history', { userId: id })
+      .then((result) => setHistory(result.entries))
+      .catch((reason) => setError(errorText(reason, 'Unable to load credit history.')))
+      .finally(() => setHistoryLoading(false));
+  }));
+
+  createEffect(on([activeSection, selectedId], ([section, id]) => {
+    if (!id || section !== 'services') { setAnalysis(null); return; }
+    // The services sit above the customer list: bring them into view when a row is chosen.
+    document.querySelector('.admin-analysis-slot')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    let active = true;
+    setAnalysisLoading(true);
+    authRequest<{ analysis: AccountAnalysis }>('/admin/users/analysis', { userId: id })
+      .then((result) => { if (active) setAnalysis(result.analysis); })
+      .catch((reason) => { if (active) setError(errorText(reason, 'Unable to load customer analysis.')); })
+      .finally(() => { if (active) setAnalysisLoading(false); });
+    onCleanup(() => { active = false; });
+  }));
+
+  /** Rows whose text contains the search term (case-insensitive), or every row with no term. */
+  const filtered = <T,>(rows: () => T[], text: (row: T) => string) => createMemo(() => {
+    const term = query().trim().toLowerCase();
+    return term ? rows().filter((row) => text(row).toLowerCase().includes(term)) : rows();
+  });
+  const sectionUsers = createMemo(() => activeSection() === 'debts' ? users().filter((user) => user.debts.some((debt) => Number(debt.balance_usd_micros) > 0)) : users());
+  const filteredUsers = filtered(sectionUsers, (user) => `${user.email} ${user.full_name || ''} ${user.company_name || ''} ${user.customServices.map((service) => service.name).join(' ')}`);
+  const filteredRenewals = filtered(renewals, (renewal) => `${renewal.customerEmail || ''} ${renewal.customerName || ''} ${renewal.name} ${renewal.plan || ''} ${renewal.product}`);
+  const filteredOAuthConnections = filtered(oauthConnections, (connection) => `${connection.user_id} ${connection.client_id} ${connection.scopes.join(' ')}`);
+  const filteredActivity = filtered(activity, (item) => `${item.customerEmail || ''} ${item.title} ${item.source} ${item.status}`);
+  const filteredPayments = filtered(payments, (item) => `${item.customerEmail || ''} ${item.customerName || ''} ${item.gateway || ''} ${item.payment_method || ''} ${item.status} ${item.invoice_id || ''}`);
+  const filteredSupport = filtered(supportTickets, (item) => `${item.customerEmail || ''} ${item.subject} ${item.message} ${item.status}`);
+  const filteredAffiliates = filtered(affiliates, (item) => `${item.customerEmail || ''} ${item.customerName || ''} ${item.referral_code} ${item.status}`);
+  const filteredEvents = filtered(productEvents, (item) => `${item.customerEmail || ''} ${item.product} ${item.event_type} ${item.title} ${item.message} ${item.severity}`);
+  const filteredSessions = filtered(authSessions, (item) => `${item.email} ${item.full_name || ''} ${item.ip_address || ''} ${item.user_agent || ''} ${item.session_id}`);
+  const refreshSelectedAnalysis = async () => {
+    const id = selectedId();
+    if (!id) return;
+    const result = await authRequest<{ analysis: AccountAnalysis }>('/admin/users/analysis', { userId: id });
+    setAnalysis(result.analysis);
+    await loadRenewals(renewalLimit());
+  };
+
+  const chooseSection = (next: SectionKey) => { setActiveSection(next); setQuery(''); setSelectedId(null); setHistory([]); setAnalysis(null); setSelectedRenewal(null); setError(null); };
+  const revokeSession = async (session: AdminAuthSession) => {
+    const confirmed = await confirm({ title: `Log out ${session.email}?`, body: <><p>This ends the active session immediately.</p><p>{session.ip_address || 'Unknown IP'} · {session.session_id}</p></>, confirmLabel: 'Log out session', danger: true });
+    if (!confirmed) return;
+    setRevokingSessionId(session.session_id);
+    setError(null);
+    try {
+      await authRequest('/admin/sessions/revoke', { sessionId: session.session_id });
+      setAuthSessions((current) => current.filter((item) => item.session_id !== session.session_id));
+      setNotice(`Customer session revoked for ${session.email}.`);
+      void loadOverview();
+    } catch (reason) {
+      setError(errorText(reason, 'Unable to revoke the customer session.'));
+    } finally {
+      setRevokingSessionId(null);
+    }
+  };
+  const complete = async (message: string) => {
+    setDialog(null); setNotice(message); setError(null);
+    await Promise.all([loadUsers(), loadOverview()]).catch((reason) => setError(errorText(reason, 'Unable to refresh administration data.')));
+    const id = selectedId();
+    if (id) authRequest<{ entries: CreditEntry[] }>('/admin/credit/history', { userId: id }).then((result) => setHistory(result.entries)).catch((reason) => setError(errorText(reason, 'Unable to refresh credit history.')));
+  };
+  const impersonate = async () => {
+    const user = selected();
+    if (!user) return;
+    setImpersonatingId(user.id);
+    try { const result = await authRequest<ImpersonationStartResponse>('/admin/impersonate', { userId: user.id }); window.open(result.authorizeUrl, '_blank', 'noopener,noreferrer'); }
+    catch (reason) { setError(errorText(reason, 'Unable to start impersonation.')); setImpersonatingId(null); }
+  };
+  const remindRenewal = (renewal: Renewal) => {
+    const user = users().find((candidate) => candidate.id === renewal.userId);
+    if (!user) { setError('This product renewal is not linked to a central customer account.'); return; }
+    setSelectedId(user.id); setSelectedRenewal(renewal); setDialog('reminder');
+  };
+
+  const navigate = (key: SectionKey) => { chooseSection(key); window.history.pushState({}, '', `#${key}`); };
+  const openCustomer = (user: AdminUser) => { navigate('users'); setSelectedId(user.id); };
+  // Notifications: what needs a look now, from the overview already loaded (no extra request).
+  const attention = createMemo<AttentionItem[]>(() => {
+    const current = overview();
+    return current ? [
+      { id: 'support', title: 'Open support requests', detail: 'Requests waiting for an answer or not closed.', count: current.overview.openSupportTickets, onOpen: () => { setActiveHeaderPanel(null); navigate('support'); } },
+      { id: 'failed', title: 'Failed top-ups in 30 days', detail: 'Payments that did not complete.', count: current.overview.failedTopups30d, onOpen: () => { setActiveHeaderPanel(null); navigate('paymentsHealth'); } },
+      { id: 'warnings', title: 'Warning events in 30 days', detail: 'Customer-facing warnings sent by the products.', count: current.overview.warningEvents30d, onOpen: () => { setActiveHeaderPanel(null); navigate('events'); } },
+      { id: 'suspended', title: 'Suspended customers', detail: 'Accounts that cannot use their services.', count: current.overview.suspendedCustomers, onOpen: () => { setActiveHeaderPanel(null); navigate('users'); } },
+    ] : [];
+  });
+  const attentionCount = () => attention().filter((item) => item.count > 0).length;
+  const paletteItems = createMemo<PaletteItem[]>(() => [
+    ...(canWrite() ? [{ id: 'action:create', group: 'actions' as const, label: 'Create customer', keywords: 'new account add', run: () => { navigate('users'); setDialog('create'); } }] : []),
+    { id: 'action:theme', group: 'actions', label: isDark() ? 'Use light theme' : 'Use dark theme', keywords: 'theme dark light', run: toggleTheme },
+    { id: 'action:dash', group: 'actions', label: 'Open the customer Dashboard', keywords: 'dash customer', run: () => window.open('https://dash.kmerhosting.com', '_blank', 'noopener,noreferrer') },
+    ...navigationGroups.flatMap((group) => group.keys.map((key) => ({ id: `page:${key}`, group: 'pages' as const, label: navLabel(key), hint: group.label, keywords: `${sections[key].title} ${sections[key].description}`, run: () => navigate(key) }))),
+    ...users().map((user) => ({ id: `customer:${user.id}`, group: 'customers' as const, label: user.full_name || user.email, hint: user.email, keywords: `${user.email} ${user.company_name || ''}`, run: () => openCustomer(user) })),
+  ]);
+
+  const userView = () => ['users', 'services', 'debts'].includes(activeSection());
+  const activeRows = () => activeSection() === 'overview' ? 0
+    : userView() ? filteredUsers().length
+      : activeSection() === 'payments' ? filteredPayments().length
+        : activeSection() === 'renewals' ? filteredRenewals().length
+          : activeSection() === 'referrals' ? filteredAffiliates().length
+            : activeSection() === 'support' ? filteredSupport().length
+              : activeSection() === 'events' ? filteredEvents().length
+                : activeSection() === 'activity' ? filteredActivity().length
+                  : activeSection() === 'security' ? filteredSessions().length
+                    : filteredOAuthConnections().length;
+
+  const exportButton = () => (
+    <Switch fallback={<ExportCsvButton filename={activeSection() === 'debts' ? 'debts' : 'customers'} disabled={!filteredUsers().length} headers={['Email', 'Name', 'Company', 'Status', 'Role', 'Credit USD', 'Debt USD', 'Registered', 'Last login']} rows={() => filteredUsers().map((user) => [user.email, user.full_name, user.company_name, user.status, user.role, Number(user.credit.balance_micros || 0) / 1_000_000, user.debts.reduce((sum, item) => sum + Number(item.balance_usd_micros || 0), 0) / 1_000_000, user.created_at, user.last_login_at])} />}>
+      <Match when={activeSection() === 'payments'}>
+        <ExportCsvButton filename="payments" disabled={!filteredPayments().length} headers={['Date', 'Customer', 'Gateway', 'Method', 'Status', 'Requested USD', 'Amount XAF', 'Invoice', 'Failure']} rows={() => filteredPayments().map((item) => [item.created_at, item.customerEmail, item.gateway, item.payment_method, item.status, Number(item.requested_usd_micros) / 1_000_000, item.amount_xaf, item.invoice_id, item.failure_reason])} />
+      </Match>
+      <Match when={activeSection() === 'renewals'}>
+        <ExportCsvButton filename="renewals" disabled={!filteredRenewals().length} headers={['Due', 'Customer', 'Service', 'Plan', 'Product', 'Amount USD', 'Status']} rows={() => filteredRenewals().map((item) => [item.renewsAt, item.customerEmail, item.name, item.plan, item.product, item.amountMicros === null || item.amountMicros === undefined ? '' : Number(item.amountMicros) / 1_000_000, item.status])} />
+      </Match>
+    </Switch>
+  );
+  const truncation = () => (
+    <Switch>
+      <Match when={activeSection() === 'payments'}><TruncationNotice loaded={payments().length} total={paymentsTotal()} limit={LIST_LIMIT} /></Match>
+      <Match when={activeSection() === 'renewals'}><TruncationNotice loaded={renewals().length} limit={renewalLimit()} /></Match>
+      <Match when={userView() && activeSection() !== 'services'}><TruncationNotice loaded={users().length} total={usersTotal()} limit={LIST_LIMIT} /></Match>
+    </Switch>
+  );
+
+  /** The self-loading panel of a panel section (see panelSections). */
+  const sectionPanel = (section: SectionKey): JSX.Element => {
+    switch (section) {
+      case 'audit': return <AuditLogPanel onError={setError} />;
+      case 'debts': return <DebtsPanel onNotice={setNotice} onError={setError} />;
+      case 'apiKeys': return <ApiKeysPanel onNotice={setNotice} onError={setError} />;
+      case 'newsletter': return <NewsletterPanel onNotice={setNotice} onError={setError} />;
+      case 'donations': return <DonationsPanel onError={setError} />;
+      case 'cashback': return <CashbackPanel onError={setError} />;
+      case 'paymentsHealth': return <PaymentsHealthPanel onError={setError} />;
+      case 'maintenance': return <MaintenancePanel onNotice={setNotice} onError={setError} />;
+      case 'partners': return <PartnersPanel onNotice={setNotice} onError={setError} />;
+      case 'affiliates': return <AffiliateProgramPanel onNotice={setNotice} onError={setError} />;
+      case 'refunds': return <RefundRequestsPanel onNotice={setNotice} onError={setError} />;
+      case 'customPlans': return <CustomPlansPanel onNotice={setNotice} onError={setError} />;
+      default: return <OffersPanel onNotice={setNotice} onError={setError} />;
+    }
+  };
+
+  const railCollapsed = () => !compactSideNav() && !sideNavPinned() && !isSideNavExpanded();
+  const togglePanel = (panel: 'help' | 'notifications' | 'account') => setActiveHeaderPanel((current) => current === panel ? null : panel);
+  return <CanWriteProvider value={canWrite}><div class="portal-shell admin-console">
+    {/* Header and sidebar rendered directly, as in the customer Dashboard (dash-app.tsx). */}
+    <Header aria-label="KmerHosting Admin Console">
+      <SkipToContent href="#main-content" />
+      <HeaderMenuButton aria-label={sideNavPinned() ? 'Close navigation' : isSideNavExpanded() ? 'Close navigation' : 'Open navigation'} aria-expanded={sideNavPinned() || isSideNavExpanded()} aria-controls="admin-navigation" isActive={sideNavPinned() || isSideNavExpanded()} onClick={() => { if (!sideNavPinned()) onClickSideNavExpand(); }} />
+      <BrandHeaderName isDark={isDark()} onClick={(event) => { event.preventDefault(); navigate('overview'); }} />
+      <HeaderGlobalBar>
+        <div ref={headerTriggersRef} class="admin-header-actions">
+          <HeaderGlobalAction class="portal-search-action" aria-label="Search the console (Ctrl+K)" tooltipAlignment="end" onClick={() => setPaletteOpen(true)}><SearchIcon size={20} /></HeaderGlobalAction>
+          <HeaderGlobalAction aria-label={isDark() ? 'Use light theme' : 'Use dark theme'} tooltipAlignment="end" onClick={toggleTheme}><Show when={isDark()} fallback={<Asleep size={20} />}><Light size={20} /></Show></HeaderGlobalAction>
+          <HeaderGlobalAction aria-label="Quick actions" aria-expanded={activeHeaderPanel() === 'help'} tooltipAlignment="end" onClick={() => togglePanel('help')}><Help size={20} /></HeaderGlobalAction>
+          <HeaderGlobalAction class="portal-notification-action" aria-label={attentionCount() ? `Notifications, ${attentionCount()} to review` : 'Notifications'} aria-expanded={activeHeaderPanel() === 'notifications'} tooltipAlignment="end" onClick={() => togglePanel('notifications')}>
+            <Notification size={20} />
+            <Show when={attentionCount()}><span class="portal-notification-badge" aria-hidden="true">{attentionCount()}</span></Show>
+          </HeaderGlobalAction>
+          <HeaderGlobalAction aria-label="Account menu" aria-expanded={activeHeaderPanel() === 'account'} tooltipAlignment="end" onClick={() => togglePanel('account')}><ProfileAvatar name={props.session.user.fullName || props.session.user.email} /></HeaderGlobalAction>
+        </div>
+      </HeaderGlobalBar>
+    </Header>
+    <HeaderPanel ref={(element) => { headerPanelRef = element; }} class={`portal-header-panel portal-header-panel--${activeHeaderPanel() === 'help' ? 'support' : activeHeaderPanel() || 'closed'}`} expanded={activeHeaderPanel() !== null} aria-label={activeHeaderPanel() === 'notifications' ? 'Notifications' : activeHeaderPanel() === 'help' ? 'Quick actions' : 'Account menu'}>
+      <Switch>
+        <Match when={activeHeaderPanel() === 'help'}><HelpPanel onClose={() => setActiveHeaderPanel(null)} /></Match>
+        <Match when={activeHeaderPanel() === 'notifications'}><AttentionPanel items={attention()} onClose={() => setActiveHeaderPanel(null)} /></Match>
+        <Match when={activeHeaderPanel() === 'account'}><AccountMenu name={props.session.user.fullName} email={props.session.user.email} role={props.session.user.role} isDark={isDark()} onToggleTheme={toggleTheme} onSignOut={() => { setActiveHeaderPanel(null); props.onSignOut(); }} /></Match>
+      </Switch>
+    </HeaderPanel>
+    <SideNav id="admin-navigation" aria-label="Admin navigation" isRail expanded={sideNavPinned() || isSideNavExpanded()} isChildOfHeader class={`dash-carbon-sidenav${sideNavReady() ? '' : ' dash-sidenav--pending'}`} onOverlayClick={isSideNavExpanded() ? onClickSideNavExpand : undefined} addMouseListeners={compactSideNav()} addFocusListeners={compactSideNav()}>
+      <Show when={!compactSideNav()}>
+        <div class="dash-sidenav-toggle">
+          {/* Open / close button on the right of the sidebar (panel icon, like ChatGPT); the rail does not open on hover. */}
+          <button type="button" class="dash-sidenav-toggle__btn" aria-expanded={sideNavPinned()} aria-label={sideNavPinned() ? 'Close navigation' : 'Open navigation'} title={sideNavPinned() ? 'Close navigation' : 'Open navigation'} onClick={() => { const next = sideNavMode() === 'pinned' ? 'auto' : 'pinned'; setSideNavMode(next); window.localStorage.setItem(sideNavModeStorageKey, next); if (isSideNavExpanded()) onClickSideNavExpand(); }}>
+            <OpenPanelLeft size={20} />
+          </button>
+        </div>
+      </Show>
+      <SideNavItems>
+        <For each={navigationGroups}>
+          {(group, index) => <>
+            <Show when={index()}><SideNavDivider /></Show>
+            <Show
+              when={railCollapsed()}
+              fallback={
+                <SideNavMenu title={group.label} renderIcon={group.icon} defaultExpanded isActive={group.keys.includes(activeSection())}>
+                  <For each={group.keys}>
+                    {(key) => (
+                      <SideNavMenuItem href={`#${key}`} isActive={activeSection() === key} aria-current={activeSection() === key ? 'page' : undefined} onClick={(event) => { event.preventDefault(); navigate(key); if (compactSideNav() && isSideNavExpanded()) onClickSideNavExpand(); }}>
+                        <span class="dash-sidenav-item"><Dynamic component={sections[key].icon} class="dash-sidenav-item__icon" size={16} /><span>{navLabel(key)}</span></span>
+                      </SideNavMenuItem>
+                    )}
+                  </For>
+                </SideNavMenu>
+              }
+            >
+              <SideNavLink renderIcon={group.icon} href={`#${group.keys[0]}`} title={group.label} isActive={group.keys.includes(activeSection())} onClick={(event) => { event.preventDefault(); navigate(group.keys.includes(activeSection()) ? activeSection() : group.keys[0]); }}>{group.label}</SideNavLink>
+            </Show>
+          </>}
+        </For>
+      </SideNavItems>
+    </SideNav>
+    <CommandPalette open={paletteOpen()} items={paletteItems()} onClose={() => setPaletteOpen(false)} />
+    <Content id="main-content" class="portal-content">
+      <h1 class="cds--visually-hidden">{sections[activeSection()].title}</h1>
+      <FloatingToast kind="error" title={error() ? 'Admin request failed' : null} subtitle={error() ?? undefined} onClose={() => setError(null)} />
+      <FloatingToast kind="success" title={notice() ? 'Operation complete' : null} subtitle={notice() ?? undefined} onClose={() => setNotice(null)} />
+      {/* Keyed on the section, as React's key={activeSection}: each section mounts fresh. */}
+      <Show when={activeSection()} keyed>
+        {(section) => (
+          <div class="portal-view">
+            <Switch
+              fallback={
+                <Layer withBackground class="dash-section admin-list">
+                  <SectionHeading
+                    title={sections[section].title}
+                    description={sections[section].description}
+                    action={<>
+                      <Show when={userView() && canWrite()}><Button size="sm" renderIcon={Add} onClick={() => setDialog('create')}>Create customer</Button></Show>
+                      <Show when={(userView() && section !== 'services') || section === 'payments' || section === 'renewals'}>{exportButton()}</Show>
+                      <Show when={section === 'renewals'}><Select id="renewal-limit" size="sm" labelText="Rows" hideLabel value={String(renewalLimit())} options={renewalLimits} onChange={(event) => setRenewalLimit(Number(event.currentTarget.value))} /></Show>
+                      <Show when={section === 'activity'}><Select id="activity-limit" size="sm" labelText="Rows" hideLabel value={String(activityLimit())} options={activityLimits} onChange={(event) => setActivityLimit(Number(event.currentTarget.value))} /></Show>
+                    </>}
+                  />
+                  <div class="list-filters">
+                    <Search size="sm" labelText="Search administration records" placeholder="Search customer, service, product or status" value={query()} onValue={setQuery} />
+                    <span class="list-count">{activeRows()} record{activeRows() === 1 ? '' : 's'}</span>
+                  </div>
+                  {truncation()}
+                  <Show when={section === 'payments'}><PaymentsPanel payments={filteredPayments()} /></Show>
+                  <Show when={section === 'referrals'}><ReferralsPanel affiliates={filteredAffiliates()} onNotice={setNotice} onError={setError} /></Show>
+                  <Show when={section === 'support'}><SupportPanel tickets={filteredSupport()} onChanged={() => void loadSupport()} /></Show>
+                  <Show when={section === 'events'}><EventsPanel events={filteredEvents()} /></Show>
+                  <Show when={activeSection() === 'security'}><SessionsPanel sessions={filteredSessions()} revokingId={revokingSessionId()} onRevoke={(session) => void revokeSession(session)} /></Show>
+                  {/* Services: the selected customer's services first, the customer list below. */}
+                  <Show when={section === 'services'}><div class="admin-analysis-slot"><AdminAccountAnalysisView analysis={analysis()} loading={analysisLoading()} onRefresh={refreshSelectedAnalysis} /></div></Show>
+                  <Show when={userView()}>
+                    <TableContainer class="admin-table-container">
+                      <Table size="lg" aria-label="Customer inventory">
+                        <TableHead><TableRow><TableHeader>Email</TableHeader><TableHeader>Name</TableHeader><TableHeader>Status</TableHeader><TableHeader>Credit</TableHeader><TableHeader>Debt</TableHeader></TableRow></TableHead>
+                        <TableBody>
+                          <For each={filteredUsers()}>
+                            {(user) => {
+                              const debt = user.debts.reduce((sum, item) => sum + Number(item.balance_usd_micros || 0), 0);
+                              return (
+                                <TableRow class={selectedId() === user.id ? 'admin-row-selected' : undefined} tabIndex={0} onClick={() => setSelectedId(user.id)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedId(user.id); } }}>
+                                  <TableCell>{user.email}</TableCell><TableCell>{user.full_name || '—'}</TableCell><TableCell><Tag size="sm" type={statusTag(user.status)}>{user.status}</Tag></TableCell><TableCell>{formatUsdMicros(user.credit.balance_micros)}</TableCell><TableCell>{debt ? formatUsdMicros(debt) : 'None'}</TableCell>
+                                </TableRow>
+                              );
+                            }}
+                          </For>
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                  </Show>
+                  <Show when={section === 'renewals'}>
+                    <TableContainer class="admin-table-container">
+                      <Table size="lg" aria-label="Unified renewal inventory">
+                        <TableHead><TableRow><TableHeader>Due</TableHeader><TableHeader>Customer</TableHeader><TableHeader>Service</TableHeader><TableHeader>Product</TableHeader><TableHeader>Amount</TableHeader><TableHeader>Status</TableHeader><TableHeader>Action</TableHeader></TableRow></TableHead>
+                        <TableBody>
+                          <For each={filteredRenewals()}>
+                            {(renewal) => (
+                              <TableRow>
+                                <TableCell>{formatDate(renewal.renewsAt)}</TableCell><TableCell>{renewal.customerEmail || 'Unlinked'}</TableCell><TableCell><strong>{renewal.name}</strong><br /><small>{renewal.plan || renewal.product}</small></TableCell><TableCell><Tag size="sm" type="blue">{renewal.product}</Tag></TableCell><TableCell>{formatUsdMicros(renewal.amountMicros)}</TableCell><TableCell><Tag size="sm" type={statusTag(renewal.status)}>{renewal.status}</Tag></TableCell>
+                                <TableCell><Show when={canWrite()} fallback="—"><Button size="sm" kind="ghost" disabled={!renewal.userId} onClick={() => remindRenewal(renewal)}>Remind</Button></Show></TableCell>
+                              </TableRow>
+                            )}
+                          </For>
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                  </Show>
+                  <Show when={section === 'oauth'}><McpConnectionsPanel clients={oauthClients()} connections={filteredOAuthConnections()} loading={loading()} onRefresh={loadOAuth} /></Show>
+                  <Show when={section === 'activity'}>
+                    <TableContainer class="admin-table-container">
+                      <Table size="lg" aria-label="Last week reminder and email activity">
+                        <TableHead><TableRow><TableHeader>Date</TableHeader><TableHeader>Type</TableHeader><TableHeader>Customer</TableHeader><TableHeader>Subject</TableHeader><TableHeader>Product</TableHeader><TableHeader>Status</TableHeader></TableRow></TableHead>
+                        <TableBody>
+                          <For each={filteredActivity()}>
+                            {(item) => (
+                              <TableRow>
+                                <TableCell>{formatDate(item.occurredAt, true)}</TableCell><TableCell>{item.type}</TableCell><TableCell>{item.customerEmail || 'Unlinked'}</TableCell><TableCell><strong>{item.title}</strong><Show when={item.error}><br /><small>{item.error}</small></Show></TableCell><TableCell>{item.source}</TableCell><TableCell><Tag size="sm" type={statusTag(item.status)}>{item.status}</Tag></TableCell>
+                              </TableRow>
+                            )}
+                          </For>
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                  </Show>
+                  <Show when={!activeRows()}><InlineNotification kind="info" lowContrast hideCloseButton title="No matching records" subtitle="Try another search or increase the row limit." /></Show>
+                </Layer>
+              }
+            >
+              <Match when={loading()}>
+                <Layer withBackground class="dash-section" aria-busy="true"><SkeletonText heading width="30%" /><SkeletonText paragraph lineCount={6} /></Layer>
+              </Match>
+              <Match when={activeSection() === 'overview'}>
+                <OperationsOverview data={overview()} loading={overviewLoading()} onRefresh={() => void loadOverview()} onCreateCustomer={canWrite() ? () => setDialog('create') : undefined} onNavigate={(key) => navigate(key as SectionKey)} />
+              </Match>
+              <Match when={panelSections.includes(section)}>
+                <Layer withBackground class="dash-section admin-list">
+                  <SectionHeading title={sections[section].title} description={sections[section].description} />
+                  {sectionPanel(section)}
+                </Layer>
+              </Match>
+            </Switch>
+          </div>
+        )}
+      </Show>
+      <Show when={userView() && activeSection() !== 'services' ? selected() : null}>
+        {(user) => (
+          <Layer withBackground class="admin-detail-drawer">
+            <UserDetail user={user()} history={history()} historyLoading={historyLoading()} onClose={() => setSelectedId(null)} onAction={setDialog} onImpersonate={() => void impersonate()} impersonating={impersonatingId() === user().id} />
+          </Layer>
+        )}
+      </Show>
+    </Content>
+    <CreateUserModal open={dialog() === 'create'} onClose={() => setDialog(null)} onComplete={complete} />
+    <EditUserModal open={dialog() === 'edit'} user={selected()} onClose={() => setDialog(null)} onComplete={complete} />
+    <PasswordModal open={dialog() === 'password'} user={selected()} onClose={() => setDialog(null)} onComplete={complete} />
+    <CreditModal open={dialog() === 'credit'} user={selected()} onClose={() => setDialog(null)} onComplete={complete} />
+    <StatusModal open={dialog() === 'status'} user={selected()} onClose={() => setDialog(null)} onComplete={complete} />
+    <ReminderModal open={dialog() === 'reminder'} user={selected()} defaults={selectedRenewal() ? { serviceName: selectedRenewal()!.name, renewalDate: formatDate(selectedRenewal()!.renewsAt), renewalPrice: formatUsdMicros(selectedRenewal()!.amountMicros) } : undefined} onClose={() => { setDialog(null); setSelectedRenewal(null); }} onComplete={complete} />
+  </div></CanWriteProvider>;
+}

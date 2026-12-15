@@ -1,0 +1,115 @@
+/**
+ * The only module that calls the backend: the Supabase Edge Functions of KmerHosting/dash, with the
+ * publishable key and the admin session token (ported from lib/auth.ts, unchanged in behaviour).
+ * Every admin authorisation check is enforced by those functions; this client only stores the
+ * session in sessionStorage and drops it when the backend says it is missing or expired.
+ */
+import type { SessionResponse } from './admin-types';
+
+// Build-time values, with the names of the Next.js app (see vite.config.ts and .env.example).
+const apiUrl = import.meta.env.NEXT_PUBLIC_SUPABASE_URL;
+const publishableKey = import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const storageKey = 'kmerhosting_admin_session_v2';
+
+export function storedSession(): SessionResponse | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(storageKey);
+    const parsed = raw ? JSON.parse(raw) as SessionResponse : null;
+    if (!parsed?.session?.token || !['admin', 'support'].includes(parsed.user.role) || new Date(parsed.session.expiresAt).getTime() <= Date.now()) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearStoredSession() {
+  window.sessionStorage.removeItem(storageKey);
+}
+
+export function saveStoredSession(session: SessionResponse) {
+  window.sessionStorage.setItem(storageKey, JSON.stringify(session));
+}
+
+async function request<T>(functionPath: string, body: Record<string, unknown>): Promise<T> {
+  if (!apiUrl || !publishableKey) throw new Error('Sign-in is not configured.');
+  const session = storedSession();
+  const response = await fetch(`${apiUrl}${functionPath}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: publishableKey,
+      ...(session ? { Authorization: `Bearer ${session.session.token}` } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const code = String(payload?.error?.code || '');
+    if (response.status === 401 && ['admin_session_required', 'admin_session_expired'].includes(code)) {
+      clearStoredSession();
+      if (typeof window !== 'undefined') window.location.assign('/');
+    }
+    throw new Error(payload?.error?.message || 'Unable to complete this request.');
+  }
+  return payload as T;
+}
+
+export async function authRequest<T>(path: string, body: Record<string, unknown>): Promise<T> {
+  return request<T>(`/functions/v1/dashboard-auth${path}`, body);
+}
+
+export async function serviceAdminRequest<T>(path: '/auto-renew' | '/cancellation' | '/renew' | '/status' | '/retry' | '/reseller-password', body: Record<string, unknown>): Promise<T> {
+  return request<T>(`/functions/v1/dashboard-service-admin${path}`, body);
+}
+
+
+export async function adminSignOut() {
+  try {
+    await authRequest('/admin/auth/logout', {});
+  } finally {
+    clearStoredSession();
+  }
+}
+
+export type PlatformTarget = 'website' | 'dash' | 'lxc';
+export type PlatformTargetState = { maintenance: boolean; reason: string | null; expectedEnd: string | null; updatedAt: string | null };
+export type PlatformStatusResponse = { targets: Record<PlatformTarget, PlatformTargetState> };
+
+// Maintenance switch of the website, the customer Dashboard and the LXC platform.
+export async function platformStatus(): Promise<PlatformStatusResponse> {
+  if (!apiUrl) throw new Error('Sign-in is not configured.');
+  // Public read; cache-busted so the console always shows what was just saved.
+  const response = await fetch(`${apiUrl}/functions/v1/dashboard-platform-status?t=${Date.now()}`, { cache: 'no-store' });
+  if (!response.ok) throw new Error('Unable to load the platform status.');
+  return response.json() as Promise<PlatformStatusResponse>;
+}
+
+export async function setPlatformStatus(body: { target: PlatformTarget | 'all'; maintenance: boolean; reason?: string; expectedEnd?: string | null }): Promise<PlatformStatusResponse> {
+  return request<PlatformStatusResponse>('/functions/v1/dashboard-platform-status', body);
+}
+
+// Promotional banners of the website, the Dashboard and LXC (dashboard-site-campaigns, admin only).
+export async function siteCampaignsRequest<T>(body: Record<string, unknown>): Promise<T> {
+  return request<T>('/functions/v1/dashboard-site-campaigns', body);
+}
+
+// Custom LXC plans for one customer (dash repo, dashboard-lxc-offers).
+export async function customOffersRequest<T>(body: Record<string, unknown>): Promise<T> {
+  return request<T>('/functions/v1/dashboard-lxc-offers', body);
+}
+
+/** Partner program (applications, agreements to sign, partners): dash repo, partner-program function. */
+export async function partnerProgramRequest<T>(action: string, body: Record<string, unknown> = {}): Promise<T> {
+  return request<T>('/functions/v1/partner-program', { ...body, action });
+}
+
+/** Affiliate program for promoters (applications, affiliate accounts, commissions): dash repo, affiliate-program function. */
+export async function affiliateProgramRequest<T>(action: string, body: Record<string, unknown> = {}): Promise<T> {
+  return request<T>('/functions/v1/affiliate-program', { ...body, action });
+}
+
+/** Debts, customer API keys, newsletter subscribers, donations and cashback: dash repo, admin-data-tools function. */
+export async function dataToolsRequest<T>(action: string, body: Record<string, unknown> = {}): Promise<T> {
+  return request<T>('/functions/v1/admin-data-tools', { ...body, action });
+}
