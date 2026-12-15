@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.1](https://github.com/KmerHosting/admin-dash-rust/compare/v0.24.0...v0.24.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deploy:** read the Next.js admin port from its unit and keep the Rust admin on 23000 ([0f69ab0](https://github.com/KmerHosting/admin-dash-rust/commit/0f69ab01f8afaae336e2b9736a97e1ca52ce44f7))
+
 ## [0.24.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.23.1...v0.24.0) (2026-12-15)
 
 
