@@ -15,7 +15,7 @@
 [![SolidJS 1.9](https://img.shields.io/badge/SolidJS-1.9-2c4f7c.svg?logo=solid&logoColor=white)](https://www.solidjs.com)
 [![Ubuntu 24.04](https://img.shields.io/badge/CI-Ubuntu%2024.04-e95420.svg?logo=ubuntu&logoColor=white)](.github/workflows/ci.yml)
 
-[Development](docs/DEVELOPMENT.md) · [Porting notes](PORTING.md) · [Test deployment](DEPLOY-TEST.md)
+[Development](docs/DEVELOPMENT.md) · [Production](DEPLOY-PROD.md)
 
 </div>
 
@@ -28,7 +28,6 @@ holds no credential and only serves the interface.
 ## Highlights
 
 - **One binary** that embeds the console and answers `/healthz`.
-- **Same console** as the Next.js app: texts, look and requests unchanged.
 - **Admin sign-in** with password and a one-time code, isolated from customer sessions.
 - **Money in micro-USD** (1 USD = 1,000,000), converted only at the edges.
 - **Checked.** Carbon and operations audits, tests, clippy and `cargo audit` on every push.
@@ -48,11 +47,11 @@ cd server && ADMIN_DASH_REQUIRE_WEB=1 cargo build --release
 PORT=3000 HOSTNAME=127.0.0.1 ./target/release/kmerhosting-admin-dash
 ```
 
-## Deploy
+## Production
 
-`deploy/` holds a systemd unit and the nginx site of `admin.dash.kmerhosting.com`.
-[DEPLOY-TEST.md](DEPLOY-TEST.md) runs a copy on `admin-test.kmerhosting.com`.
-[DEPLOY-PROD.md](DEPLOY-PROD.md) is the step-by-step switch of production to this version, with rollback.
+Serves `admin.dash.kmerhosting.com`, for KmerHosting staff only. `deploy/` holds the systemd
+unit, the nginx site and the release deploy script. [DEPLOY-PROD.md](DEPLOY-PROD.md) covers
+deployment, health checks, rollback and updates from GitHub releases.
 
 ## License
 
