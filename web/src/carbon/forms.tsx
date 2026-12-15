@@ -12,19 +12,24 @@ type TextInputProps = Omit<JSX.InputHTMLAttributes<HTMLInputElement>, 'size' | '
   helperText?: JSX.Element;
   size?: FieldSize;
   class?: string;
+  /** A 16px icon drawn inside the field, before the text (KmerHosting addition). */
+  leadingIcon?: JSX.Element;
 };
 
 /** Carbon `TextInput`. Listen with the native `onInput`. */
 export function TextInput(props: TextInputProps) {
-  const [local, rest] = splitProps(props, ['id', 'labelText', 'hideLabel', 'helperText', 'size', 'class', 'type', 'readOnly', 'disabled']);
+  const [local, rest] = splitProps(props, ['id', 'labelText', 'hideLabel', 'helperText', 'size', 'class', 'type', 'readOnly', 'disabled', 'leadingIcon']);
   const helperId = () => (local.helperText ? `${local.id}-helper-text` : undefined);
   return (
-    <div class={cx('cds--form-item cds--text-input-wrapper', local.readOnly && 'cds--text-input-wrapper--readonly', local.class)}>
+    <div class={cx('cds--form-item cds--text-input-wrapper', local.readOnly && 'cds--text-input-wrapper--readonly', local.leadingIcon ? 'kh-field--icon' : undefined, local.class)}>
       <div class="cds--text-input__label-wrapper">
         <label for={local.id} class={cx('cds--label', local.hideLabel && 'cds--visually-hidden', local.disabled && 'cds--label--disabled')}>{local.labelText}</label>
       </div>
       <div class="cds--text-input__field-outer-wrapper">
         <div class="cds--text-input__field-wrapper">
+          <Show when={local.leadingIcon}>
+            <span class="kh-field-icon" aria-hidden="true">{local.leadingIcon}</span>
+          </Show>
           <input
             id={local.id}
             type={local.type ?? 'text'}
@@ -46,14 +51,17 @@ export function TextInput(props: TextInputProps) {
 
 /** Carbon `PasswordInput`: a text input with a show/hide toggle. */
 export function PasswordInput(props: Omit<TextInputProps, 'type'>) {
-  const [local, rest] = splitProps(props, ['id', 'labelText', 'hideLabel', 'helperText', 'size', 'class', 'disabled']);
+  const [local, rest] = splitProps(props, ['id', 'labelText', 'hideLabel', 'helperText', 'size', 'class', 'disabled', 'leadingIcon']);
   const [visible, setVisible] = createSignal(false);
   const helperId = () => (local.helperText ? `${local.id}-helper-text` : undefined);
   return (
-    <div class={cx('cds--form-item cds--text-input-wrapper cds--password-input-wrapper', local.class)}>
+    <div class={cx('cds--form-item cds--text-input-wrapper cds--password-input-wrapper', local.leadingIcon ? 'kh-field--icon' : undefined, local.class)}>
       <label for={local.id} class={cx('cds--label', local.hideLabel && 'cds--visually-hidden', local.disabled && 'cds--label--disabled')}>{local.labelText}</label>
       <div class="cds--text-input__field-outer-wrapper">
         <div class={cx('cds--text-input__field-wrapper', local.size && `cds--layout--size-${local.size}`)}>
+          <Show when={local.leadingIcon}>
+            <span class="kh-field-icon" aria-hidden="true">{local.leadingIcon}</span>
+          </Show>
           <input
             id={local.id}
             type={visible() ? 'text' : 'password'}

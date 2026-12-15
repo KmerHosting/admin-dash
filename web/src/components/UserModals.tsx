@@ -1,5 +1,5 @@
 import { createEffect, createSignal, For, on } from 'solid-js';
-import { Modal, PasswordInput, Select, TextArea, TextInput } from '@/carbon';
+import { Locked, Modal, PasswordInput, Select, TextArea, TextInput } from '@/carbon';
 import { authRequest, serviceAdminRequest } from '@/lib/api';
 import type { AccountAnalysisService, AdminUser } from '@/lib/admin-types';
 import { FloatingToast } from './FloatingToast';
@@ -132,8 +132,8 @@ export function PasswordModal(props: BaseProps & { user: AdminUser | null }) {
     <Modal open={props.open} modalHeading="Set customer password" primaryButtonText={busy() ? 'Changing…' : 'Change password'} secondaryButtonText="Cancel" onRequestClose={() => props.onClose()} onRequestSubmit={() => void submit()} primaryButtonDisabled={busy() || !props.user || password().length < 12 || password() !== confirmation()}>
       <p class="admin-modal-intro">This protected action updates central and Supabase authentication and revokes every active session. The password is never emailed or stored in the admin interface.</p>
       <div class="admin-form-stack">
-        <PasswordInput id="admin-user-password" labelText="New password" helperText="12 to 128 characters" value={password()} onInput={(event) => setPassword(event.currentTarget.value)} />
-        <PasswordInput id="admin-user-password-confirm" labelText="Confirm password" value={confirmation()} onInput={(event) => setConfirmation(event.currentTarget.value)} />
+        <PasswordInput id="admin-user-password" labelText="New password" hideLabel placeholder="New password" leadingIcon={<Locked size={16} />} helperText="12 to 128 characters" value={password()} onInput={(event) => setPassword(event.currentTarget.value)} />
+        <PasswordInput id="admin-user-password-confirm" labelText="Confirm password" hideLabel placeholder="Confirm password" leadingIcon={<Locked size={16} />} value={confirmation()} onInput={(event) => setConfirmation(event.currentTarget.value)} />
       </div>
       <ErrorNotice error={error()} />
     </Modal>
@@ -177,8 +177,8 @@ export function ResellerPasswordModal(props: BaseProps & { service: AccountAnaly
     <Modal open={props.open} modalHeading="Update DirectAdmin Reseller password" primaryButtonText={busy() ? 'Verifying…' : 'Verify and save'} secondaryButtonText="Cancel" onRequestClose={() => props.onClose()} onRequestSubmit={() => void submit()} primaryButtonDisabled={busy() || !props.service || password().length < 8 || password() !== confirmation()}>
       <p class="admin-modal-intro">Enter the password currently configured in DirectAdmin. KmerHosting verifies it with the provider before replacing the encrypted credential used by one-click login. The password is never stored in this browser or written to audit logs.</p>
       <div class="admin-form-stack">
-        <PasswordInput id="reseller-panel-password" labelText="Current DirectAdmin password" value={password()} onInput={(event) => setPassword(event.currentTarget.value)} autocomplete="new-password" />
-        <PasswordInput id="reseller-panel-password-confirm" labelText="Confirm DirectAdmin password" value={confirmation()} onInput={(event) => setConfirmation(event.currentTarget.value)} autocomplete="new-password" />
+        <PasswordInput id="reseller-panel-password" labelText="Current DirectAdmin password" hideLabel placeholder="Current DirectAdmin password" leadingIcon={<Locked size={16} />} value={password()} onInput={(event) => setPassword(event.currentTarget.value)} autocomplete="new-password" />
+        <PasswordInput id="reseller-panel-password-confirm" labelText="Confirm DirectAdmin password" hideLabel placeholder="Confirm DirectAdmin password" leadingIcon={<Locked size={16} />} value={confirmation()} onInput={(event) => setConfirmation(event.currentTarget.value)} autocomplete="new-password" />
       </div>
       <ErrorNotice error={error()} />
     </Modal>

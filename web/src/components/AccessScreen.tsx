@@ -1,5 +1,5 @@
 import { createSignal, Show } from 'solid-js';
-import { Asleep, Button, ChevronRight, Light, PasswordInput, TextInput } from '@/carbon';
+import { Asleep, Button, ChevronRight, Email, Light, Locked, PasswordInput, TextInput } from '@/carbon';
 import { authRequest } from '@/lib/api';
 import type { AdminLoginChallenge, SessionResponse } from '@/lib/admin-types';
 import { isDark, toggleTheme } from '@/lib/theme';
@@ -55,13 +55,12 @@ export function AccessScreen(props: { onSignedIn: (session: SessionResponse) => 
       <section class="access__controls" aria-label={title()}>
         <div class="access__form-wrap">
           <h1 class="access__title">{title()}</h1>
-          <p class="access__intro">{challenge() ? 'Enter the code you received.' : 'Enter your details to continue.'}</p>
           <Show
             when={challenge()}
             fallback={
               <form onSubmit={submitPassword} class="access__form">
-                <TextInput id="account-email" size="lg" type="email" autocomplete="username" labelText="Email" value={email()} onInput={(event) => setEmail(event.currentTarget.value)} required />
-                <PasswordInput id="account-password" size="lg" autocomplete="current-password" labelText="Password" value={password()} onInput={(event) => setPassword(event.currentTarget.value)} required />
+                <TextInput id="account-email" size="lg" type="email" autocomplete="username" labelText="Email" hideLabel placeholder="Email" leadingIcon={<Email size={16} />} value={email()} onInput={(event) => setEmail(event.currentTarget.value)} required />
+                <PasswordInput id="account-password" size="lg" autocomplete="current-password" labelText="Password" hideLabel placeholder="Password" leadingIcon={<Locked size={16} />} value={password()} onInput={(event) => setPassword(event.currentTarget.value)} required />
                 <Button type="submit" size="lg" renderIcon={ChevronRight} disabled={submitting()}>
                   {submitting() ? 'Checking…' : 'Continue'}
                 </Button>
@@ -74,7 +73,10 @@ export function AccessScreen(props: { onSignedIn: (session: SessionResponse) => 
                 size="lg"
                 inputmode="numeric"
                 autocomplete="one-time-code"
-                labelText="Code"
+                labelText="Verification code"
+                hideLabel
+                placeholder="Verification code"
+                leadingIcon={<Locked size={16} />}
                 value={code()}
                 onInput={(event) => {
                   // Digits only, six at most (the field shows the cleaned value at once).
