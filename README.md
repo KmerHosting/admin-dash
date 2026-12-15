@@ -22,7 +22,7 @@
 ---
 
 Customers, services, credit, renewals, support, sessions and audited impersonation, in one
-Carbon console. Every check runs in the Edge Functions of `KmerHosting/dash`: the Rust binary
+Carbon console. Every check runs in the Edge Functions of `KmerHosting/kmerhosting-supabase` (`supabase/functions`): the Rust binary
 holds no credential and only serves the interface.
 
 ## Highlights

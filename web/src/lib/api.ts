@@ -1,5 +1,5 @@
 /**
- * The only module that calls the backend: the Supabase Edge Functions of KmerHosting/dash, with the
+ * The only module that calls the backend: the Supabase Edge Functions of KmerHosting/kmerhosting-supabase, with the
  * publishable key and the admin session token (ported from lib/auth.ts, unchanged in behaviour).
  * Every admin authorisation check is enforced by those functions; this client only stores the
  * session in sessionStorage and drops it when the backend says it is missing or expired.

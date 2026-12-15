@@ -2,7 +2,7 @@
 
 This repository ports [KmerHosting/admin-dash](https://github.com/KmerHosting/admin-dash) at version 0.22.0 (Next.js 16, React 19, @carbon/react 1.114). The aim was to keep Supabase and the behaviour as they are and to rewrite what lives in this repository: the server in Rust, the interface in SolidJS.
 
-Supabase schema and Edge Functions remain in KmerHosting/dash. Nothing from `supabase/` is copied here.
+Supabase schema and Edge Functions live in `supabase/` of the private KmerHosting/kmerhosting-supabase. Nothing from `supabase/` is copied here.
 
 ## What the Next.js app was
 
