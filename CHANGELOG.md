@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.1](https://github.com/KmerHosting/admin-dash-rust/compare/v0.23.0...v0.23.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **ui:** readable disabled buttons, icon fields, lighter auth screens ([ddb4d7c](https://github.com/KmerHosting/admin-dash-rust/commit/ddb4d7c728e478c65388c489fe6427bb09892b61))
+
 ## [0.23.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.22.0...v0.23.0) (2026-12-15)
 
 
