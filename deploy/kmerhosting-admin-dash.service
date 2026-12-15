@@ -15,7 +15,7 @@ Wants=network-online.target
 Type=exec
 ExecStart=/usr/local/bin/kmerhosting-admin-dash
 # Same variables and port as the Next.js standalone server; only nginx on this host reaches it.
-Environment=PORT=3000
+Environment=PORT=23000
 Environment=HOSTNAME=127.0.0.1
 Environment=RUST_LOG=info
 Restart=on-failure

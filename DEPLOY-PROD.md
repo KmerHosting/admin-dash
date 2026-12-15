@@ -1,9 +1,12 @@
 # Production cutover: admin.dash.kmerhosting.com
 
 Moves the Admin Dash from the Next.js standalone server (`admin.dash.kmerhosting.com.service`,
-port 3000) to one Rust binary with the interface embedded. The Rust server starts on port 23000
-next to the running one, nginx switches only after the health checks pass, and the Next.js server
-keeps running so one nginx reload rolls back.
+on production port 3212) to one Rust binary with the interface embedded. The Rust server starts on
+port 23000 next to the running one, nginx switches only after the health checks pass, and the
+Next.js server keeps running so one nginx reload rolls back. The Rust server stays on 23000 after
+the finish: port 3000 belongs to the blog (`blog.kmerhosting.com-web.service`) on production.
+
+The guide reads the Next.js port from its unit and never assumes it.
 
 Supabase is not changed. Run everything as root on the production server.
 
@@ -12,7 +15,7 @@ Supabase is not changed. Run everything as root on the production server.
 | | Next.js (now) | Rust (during cutover) | Rust (finished) |
 | --- | --- | --- | --- |
 | Unit | `admin.dash.kmerhosting.com.service` | `kmerhosting-admin-dash.service` | same |
-| Port | `127.0.0.1:3000` | `127.0.0.1:23000` | `127.0.0.1:3000` |
+| Port | `PORT=` of the unit (3212 on production) | `127.0.0.1:23000` | `127.0.0.1:23000` |
 | Binary | `.next/standalone` | `/usr/local/bin/kmerhosting-admin-dash` | same |
 | Health | | `GET /healthz` | same |
 
@@ -74,8 +77,8 @@ The unit runs with a systemd dynamic account, so no account is created or reused
 
 ```sh
 cd /root/admin-dash-rust-release
-sed 's/^Environment=PORT=3000/Environment=PORT=23000/' deploy/kmerhosting-admin-dash.service \
-  > /etc/systemd/system/kmerhosting-admin-dash.service
+ss -ltnp | grep -q ':23000 ' && echo "port 23000 is taken: stop here"
+install -m 0644 deploy/kmerhosting-admin-dash.service /etc/systemd/system/   # PORT=23000
 systemctl daemon-reload && systemctl enable --now kmerhosting-admin-dash
 ```
 
@@ -92,10 +95,13 @@ journalctl -u kmerhosting-admin-dash -n 50 --no-pager
 ## 4. Switch nginx
 
 ```sh
-site=$(grep -Rl 'server_name admin.dash.kmerhosting.com' /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ | head -n1); echo "$site"
-grep -n proxy_pass "$(readlink -f "$site")"   # port 3000 must be there
-cp -a "$(readlink -f "$site")" /root/admin.dash.nginx.before-rust
-sed -i 's#proxy_pass http://127.0.0.1:3000#proxy_pass http://127.0.0.1:23000#g' "$(readlink -f "$site")"
+old_port=$(systemctl show -p Environment --value admin.dash.kmerhosting.com.service | tr ' ' '\n' | sed -n 's/^PORT=//p')
+echo "Next.js admin port: ${old_port:?no PORT= in the Next.js unit}"          # 3212 on production
+site=$(readlink -f "$(grep -Rl 'server_name admin.dash.kmerhosting.com' /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ | head -n1)"); echo "$site"
+grep -n proxy_pass "$site"                    # every admin proxy_pass must use $old_port (two on production)
+cp -a "$site" /root/admin.dash.nginx.before-rust
+sed -i "s#proxy_pass http://127.0.0.1:$old_port#proxy_pass http://127.0.0.1:23000#g" "$site"
+diff /root/admin.dash.nginx.before-rust "$site"   # must show each changed proxy_pass; empty means stop
 nginx -t && systemctl reload nginx
 curl -fsS https://admin.dash.kmerhosting.com/healthz
 ```
@@ -106,7 +112,7 @@ Sign in with an admin account (password and code), open users, orders, partners 
 ## Rollback (seconds)
 
 ```sh
-cp -a /root/admin.dash.nginx.before-rust "$(readlink -f "$site")"
+cp -a /root/admin.dash.nginx.before-rust "$site"
 nginx -t && systemctl reload nginx
 ```
 
@@ -116,14 +122,13 @@ Do this only after the dashboard's [step 1](../dash-rust/DEPLOY-PROD.md) has sav
 values to `/etc/dash.kmerhosting.com/build.env`: the dashboard's auto-deploy used to read them from
 the Next.js admin unit.
 
+The Rust server keeps port 23000 and nginx already points to it, so the finish only stops the
+Next.js server.
+
 ```sh
-systemctl disable --now admin.dash.kmerhosting.com.service          # Next.js, frees port 3000
 cp -a /etc/systemd/system/admin.dash.kmerhosting.com.service /root/admin.dash.kmerhosting.com.service.next
-install -m 0644 /root/admin-dash-rust-release/deploy/kmerhosting-admin-dash.service /etc/systemd/system/   # port 3000
-systemctl daemon-reload && systemctl restart kmerhosting-admin-dash
-curl -fsS http://127.0.0.1:3000/healthz
-sed -i 's#proxy_pass http://127.0.0.1:23000#proxy_pass http://127.0.0.1:3000#g' "$(readlink -f "$site")"
-nginx -t && systemctl reload nginx
+systemctl disable --now admin.dash.kmerhosting.com.service          # Next.js; its port stays free
+curl -fsS https://admin.dash.kmerhosting.com/healthz
 ```
 
 ## Updates from GitHub releases (after the finish)
