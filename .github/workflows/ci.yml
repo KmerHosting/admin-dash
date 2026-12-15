@@ -1,0 +1,92 @@
+name: Admin dash CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: admin-dash-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  conventional-title:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Validate Conventional Commit PR title
+        shell: bash
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          set -Eeuo pipefail
+          if [[ ! "$PR_TITLE" =~ ^(feat|fix|perf|refactor|docs|style|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?(!)?:[[:space:]].+ ]]; then
+            echo "PR titles must follow Conventional Commits"
+            exit 1
+          fi
+
+  verify:
+    runs-on: ubuntu-24.04
+    env:
+      # Placeholder build-time values, as in the Next.js app's CI: the bundle is built, never deployed, here.
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_example
+      # The server embeds web/dist at build time; fail instead of building a binary without the console.
+      ADMIN_DASH_REQUIRE_WEB: "1"
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+      - name: Install web dependencies
+        working-directory: web
+        run: bun install --frozen-lockfile
+
+      # The interface first: the Rust steps below compile web/dist into the binary.
+      - name: Carbon audit
+        working-directory: web
+        run: bun run audit:carbon
+      - name: Current operations audit
+        working-directory: web
+        run: bun run audit:operations
+      - name: Typecheck
+        working-directory: web
+        run: bun run typecheck
+      - name: Web tests
+        working-directory: web
+        run: bun run test
+      - name: Build the interface
+        working-directory: web
+        run: bun run build
+
+      - name: Format
+        working-directory: server
+        run: cargo fmt --check
+      - name: Clippy
+        working-directory: server
+        run: cargo clippy --all-targets --all-features -- -D warnings
+      - name: Tests
+        working-directory: server
+        run: cargo test
+      - name: Release build
+        working-directory: server
+        run: cargo build --release
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - name: Dependency licences and advisories
+        working-directory: server
+        run: cargo deny check
