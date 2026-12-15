@@ -1,5 +1,9 @@
 # Production cutover: admin.dash.kmerhosting.com
 
+> **New server from zero:** follow `NEW-SERVER.md` in the private `KmerHosting/kmerhosting-supabase`
+> (what runs where, ports, DNS, values to copy, final checks). This file covers the switch on the
+> current server.
+
 Moves the Admin Dash from the Next.js standalone server (`admin.dash.kmerhosting.com.service`,
 on production port 3212) to one Rust binary with the interface embedded. The Rust server starts on
 port 23000 next to the running one, nginx switches only after the health checks pass, and the
