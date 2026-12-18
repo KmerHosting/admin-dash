@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.27.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.26.0...v0.27.0) (2026-12-18)
+
+
+### Features
+
+* **free-vps:** show where the customer heard about us ([b732401](https://github.com/KmerHosting/admin-dash-rust/commit/b7324019cd7c1d87aeeb72c6154467b5af367dfb))
+* **free-vps:** show where the customer heard about us ([652dbca](https://github.com/KmerHosting/admin-dash-rust/commit/652dbca5f5925801ae717e75630e7a48ee046c9f))
+
 ## [0.26.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.25.0...v0.26.0) (2026-12-18)
 
 
