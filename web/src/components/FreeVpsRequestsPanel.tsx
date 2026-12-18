@@ -5,7 +5,7 @@ import { useCanWrite } from '@/lib/permissions';
 import { useConfirm } from './ConfirmDialog';
 import { StatusDot } from './StatusDot';
 
-// Free VPS requests: the customer shares the offer in three places and uploads a screenshot of each (deleted once the request is reviewed), an administrator reviews it here.
+// Free VPS requests: the customer shares the offer in three places and uploads a screenshot of each (an administrator deletes them by hand after the review), an administrator reviews it here.
 // Approving only marks the request; the LXC portal creates the free server afterwards (admin-data-tools function).
 
 function countryName(code?: string | null) {
@@ -101,11 +101,33 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
     }
   };
 
+  const hasScreenshots = (row: FreeVpsRequest) => Boolean(row.screenshot_path || row.screenshot_path_2 || row.screenshot_path_3);
+
+  const deleteScreenshots = async (row: FreeVpsRequest) => {
+    const ok = await confirm({
+      title: 'Delete the screenshots?',
+      body: <p>The screenshots uploaded by {row.email || row.user_id} are deleted for good. This cannot be undone.</p>,
+      confirmLabel: 'Delete screenshots',
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await dataToolsRequest('admin_free_vps_delete_screenshots', { id: row.id });
+      props.onNotice(`Screenshots of the request from ${row.email || row.user_id} deleted.`);
+      await load();
+    } catch (error) {
+      props.onError(error instanceof Error ? error.message : 'Unable to delete the screenshots.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Show when={rows()} fallback={<Loading small withOverlay={false} description="Loading Free VPS requests" />}>
       {(list) => (
         <>
-          <InlineNotification kind="info" lowContrast hideCloseButton title="Check the screenshot before approving" subtitle="The customer must show the $1 VPS link shared in three different places. Screenshots are deleted when you approve or reject. Approving creates the free server on the chosen host." />
+          <InlineNotification kind="info" lowContrast hideCloseButton title="Check the screenshot before approving" subtitle="The customer must show the $1 VPS link shared in three different places. Approving creates the free server on the chosen host." />
           <div class="list-filters">
             <Select id="free-vps-status" size="sm" labelText="Status" value={filter()} options={FILTERS} onChange={(event) => setFilter(event.currentTarget.value)} />
           </div>
@@ -131,9 +153,10 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
                         <TableCell>{row.share_note || '—'}</TableCell>
                         <TableCell>{row.heard_from || '—'}</TableCell>
                         <TableCell>
-                          <Show when={row.screenshot_path} fallback={<span class="table-secondary">Deleted after review</span>}><Button kind="ghost" size="sm" onClick={() => void openProof(row, 1)}>Screenshot 1</Button></Show>
+                          <Show when={row.screenshot_path} fallback={<span class="table-secondary">Screenshots deleted</span>}><Button kind="ghost" size="sm" onClick={() => void openProof(row, 1)}>Screenshot 1</Button></Show>
                           <Show when={row.screenshot_path_2}><Button kind="ghost" size="sm" onClick={() => void openProof(row, 2)}>Screenshot 2</Button></Show>
-                          <Show when={row.screenshot_path_3}><Button kind="ghost" size="sm" onClick={() => void openProof(row, 3)}>Screenshot 3</Button></Show></TableCell>
+                          <Show when={row.screenshot_path_3}><Button kind="ghost" size="sm" onClick={() => void openProof(row, 3)}>Screenshot 3</Button></Show>
+                          <Show when={row.status !== 'pending' && hasScreenshots(row) && canWrite()}><Button kind="danger--ghost" size="sm" disabled={busy()} onClick={() => void deleteScreenshots(row)}>Delete screenshots</Button></Show></TableCell>
                         <TableCell>
                           <StatusDot status={row.status} tone={TONE[row.status]} />
                           <Show when={row.reject_reason}><span class="table-secondary">{row.reject_reason}</span></Show>
