@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.25.0...v0.26.0) (2026-12-18)
+
+
+### Features
+
+* show the second Free VPS screenshot ([#9](https://github.com/KmerHosting/admin-dash-rust/issues/9)) ([e9605ae](https://github.com/KmerHosting/admin-dash-rust/commit/e9605aef796334b44837699d61e91a93341d9659)), closes [#8](https://github.com/KmerHosting/admin-dash-rust/issues/8)
+
 ## [0.25.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.24.1...v0.25.0) (2026-12-18)
 
 
