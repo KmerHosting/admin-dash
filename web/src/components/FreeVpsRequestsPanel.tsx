@@ -15,7 +15,7 @@ function countryName(code?: string | null) {
 
 type FreeVpsRequest = {
   id: string; user_id: string; host_id: string; distribution: string; hostname: string; share_note: string | null; heard_from?: string | null; screenshot_path?: string | null; screenshot_path_2?: string | null; screenshot_path_3?: string | null; user_country?: string | null;
-  status: 'pending' | 'approved' | 'rejected' | 'cancelled'; reject_reason: string | null; request_ip: string | null; request_country: string | null;
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled'; reject_reason: string | null; cancel_reason?: string | null; request_ip: string | null; request_country: string | null;
   provision_error: string | null; created_at: string; reviewed_at: string | null;
   email: string; signupAt: string | null; profileCountry: string | null; lastSignInAt: string | null;
 };
@@ -160,6 +160,7 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
                         <TableCell>
                           <StatusDot status={row.status} tone={TONE[row.status]} />
                           <Show when={row.reject_reason}><span class="table-secondary">{row.reject_reason}</span></Show>
+                          <Show when={row.status === 'cancelled' && row.cancel_reason}><span class="table-secondary">Why cancelled: {row.cancel_reason}</span></Show>
                           <Show when={row.provision_error}><span class="table-secondary">{row.provision_error}</span></Show>
                         </TableCell>
                         <TableCell>
