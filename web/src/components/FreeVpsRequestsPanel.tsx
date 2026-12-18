@@ -9,7 +9,7 @@ import { StatusDot } from './StatusDot';
 // Approving only marks the request; the LXC portal creates the free server afterwards (admin-data-tools function).
 
 type FreeVpsRequest = {
-  id: string; user_id: string; host_id: string; distribution: string; hostname: string; share_note: string | null;
+  id: string; user_id: string; host_id: string; distribution: string; hostname: string; share_note: string | null; screenshot_path_2?: string | null;
   status: 'pending' | 'approved' | 'rejected' | 'cancelled'; reject_reason: string | null; request_ip: string | null; request_country: string | null;
   provision_error: string | null; created_at: string; reviewed_at: string | null;
   email: string; signupAt: string | null; profileCountry: string | null; lastSignInAt: string | null;
@@ -45,11 +45,11 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
   };
   createEffect(on(filter, () => { void load(); }));
 
-  const openProof = async (row: FreeVpsRequest) => {
+  const openProof = async (row: FreeVpsRequest, index: 1 | 2) => {
     // Open the window first so the browser does not block it, then point it at the 10-minute signed link.
     const win = window.open('', '_blank');
     try {
-      const result = await dataToolsRequest<{ url: string }>('admin_free_vps_proof_url', { id: row.id });
+      const result = await dataToolsRequest<{ url: string }>('admin_free_vps_proof_url', { id: row.id, index });
       if (win) { win.opener = null; win.location.href = result.url; }
     } catch (error) {
       win?.close();
@@ -123,7 +123,8 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
                         <TableCell>{row.host_id}</TableCell>
                         <TableCell>{formatDate(row.created_at)}</TableCell>
                         <TableCell>{row.share_note || '—'}</TableCell>
-                        <TableCell><Button kind="ghost" size="sm" onClick={() => void openProof(row)}>View</Button></TableCell>
+                        <TableCell><Button kind="ghost" size="sm" onClick={() => void openProof(row, 1)}>Screenshot 1</Button>
+                          <Show when={row.screenshot_path_2}><Button kind="ghost" size="sm" onClick={() => void openProof(row, 2)}>Screenshot 2</Button></Show></TableCell>
                         <TableCell>
                           <StatusDot status={row.status} tone={TONE[row.status]} />
                           <Show when={row.reject_reason}><span class="table-secondary">{row.reject_reason}</span></Show>
