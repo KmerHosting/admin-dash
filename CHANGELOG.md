@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.27.0...v0.28.0) (2026-12-18)
+
+
+### Features
+
+* **free-vps:** screenshot 3, country column, hide deleted screenshots ([#15](https://github.com/KmerHosting/admin-dash-rust/issues/15)) ([9e4105d](https://github.com/KmerHosting/admin-dash-rust/commit/9e4105dd1b1b000211e2597b9408e4f01b83af36))
+
 ## [0.27.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.26.0...v0.27.0) (2026-12-18)
 
 
