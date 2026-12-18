@@ -1,6 +1,6 @@
 [package]
 name = "kmerhosting-admin-dash"
-version = "0.30.0"
+version = "0.31.0"
 edition = "2024"
 publish = false
 description = "KmerHosting Admin Dash: serves the internal operations console (admin.dash.kmerhosting.com)"
