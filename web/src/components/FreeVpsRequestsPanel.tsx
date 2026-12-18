@@ -5,11 +5,16 @@ import { useCanWrite } from '@/lib/permissions';
 import { useConfirm } from './ConfirmDialog';
 import { StatusDot } from './StatusDot';
 
-// Free VPS requests: the customer shares the offer and uploads a screenshot, an administrator reviews it here.
+// Free VPS requests: the customer shares the offer in three places and uploads a screenshot of each (deleted once the request is reviewed), an administrator reviews it here.
 // Approving only marks the request; the LXC portal creates the free server afterwards (admin-data-tools function).
 
+function countryName(code?: string | null) {
+  if (!code) return '';
+  try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) || code; } catch { return code; }
+}
+
 type FreeVpsRequest = {
-  id: string; user_id: string; host_id: string; distribution: string; hostname: string; share_note: string | null; heard_from?: string | null; screenshot_path_2?: string | null;
+  id: string; user_id: string; host_id: string; distribution: string; hostname: string; share_note: string | null; heard_from?: string | null; screenshot_path?: string | null; screenshot_path_2?: string | null; screenshot_path_3?: string | null; user_country?: string | null;
   status: 'pending' | 'approved' | 'rejected' | 'cancelled'; reject_reason: string | null; request_ip: string | null; request_country: string | null;
   provision_error: string | null; created_at: string; reviewed_at: string | null;
   email: string; signupAt: string | null; profileCountry: string | null; lastSignInAt: string | null;
@@ -45,7 +50,7 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
   };
   createEffect(on(filter, () => { void load(); }));
 
-  const openProof = async (row: FreeVpsRequest, index: 1 | 2) => {
+  const openProof = async (row: FreeVpsRequest, index: 1 | 2 | 3) => {
     // Open the window first so the browser does not block it, then point it at the 10-minute signed link.
     const win = window.open('', '_blank');
     try {
@@ -100,7 +105,7 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
     <Show when={rows()} fallback={<Loading small withOverlay={false} description="Loading Free VPS requests" />}>
       {(list) => (
         <>
-          <InlineNotification kind="info" lowContrast hideCloseButton title="Check the screenshot before approving" subtitle="The customer must show the offer shared in a group or with a friend. Approving creates the free server on the chosen host." />
+          <InlineNotification kind="info" lowContrast hideCloseButton title="Check the screenshot before approving" subtitle="The customer must show the $1 VPS link shared in three different places. Screenshots are deleted when you approve or reject. Approving creates the free server on the chosen host." />
           <div class="list-filters">
             <Select id="free-vps-status" size="sm" labelText="Status" value={filter()} options={FILTERS} onChange={(event) => setFilter(event.currentTarget.value)} />
           </div>
@@ -109,7 +114,7 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
               <Table aria-label="Free VPS requests">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Customer</TableHeader><TableHeader>Signed up</TableHeader><TableHeader>Country and IP</TableHeader><TableHeader>Host</TableHeader>
+                    <TableHeader>Customer</TableHeader><TableHeader>Signed up</TableHeader><TableHeader>Country</TableHeader><TableHeader>IP</TableHeader><TableHeader>Host</TableHeader>
                     <TableHeader>Requested</TableHeader><TableHeader>Note</TableHeader><TableHeader>Heard about us</TableHeader><TableHeader>Screenshot</TableHeader><TableHeader>Status</TableHeader><TableHeader>Decision</TableHeader>
                   </TableRow>
                 </TableHead>
@@ -119,13 +124,16 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
                       <TableRow>
                         <TableCell>{row.email || row.user_id}<span class="table-secondary">{row.hostname} · {row.distribution}</span></TableCell>
                         <TableCell>{formatDate(row.signupAt)}<span class="table-secondary">Last sign-in {formatDate(row.lastSignInAt)}</span></TableCell>
-                        <TableCell>{row.request_country || row.profileCountry || '—'}<span class="table-secondary">{row.request_ip || '—'}</span></TableCell>
+                        <TableCell>{countryName(row.user_country) || row.profileCountry || row.request_country || '—'}</TableCell>
+                        <TableCell>{row.request_ip || '—'}<span class="table-secondary">{row.request_country || ''}</span></TableCell>
                         <TableCell>{row.host_id}</TableCell>
                         <TableCell>{formatDate(row.created_at)}</TableCell>
                         <TableCell>{row.share_note || '—'}</TableCell>
                         <TableCell>{row.heard_from || '—'}</TableCell>
-                        <TableCell><Button kind="ghost" size="sm" onClick={() => void openProof(row, 1)}>Screenshot 1</Button>
-                          <Show when={row.screenshot_path_2}><Button kind="ghost" size="sm" onClick={() => void openProof(row, 2)}>Screenshot 2</Button></Show></TableCell>
+                        <TableCell>
+                          <Show when={row.screenshot_path} fallback={<span class="table-secondary">Deleted after review</span>}><Button kind="ghost" size="sm" onClick={() => void openProof(row, 1)}>Screenshot 1</Button></Show>
+                          <Show when={row.screenshot_path_2}><Button kind="ghost" size="sm" onClick={() => void openProof(row, 2)}>Screenshot 2</Button></Show>
+                          <Show when={row.screenshot_path_3}><Button kind="ghost" size="sm" onClick={() => void openProof(row, 3)}>Screenshot 3</Button></Show></TableCell>
                         <TableCell>
                           <StatusDot status={row.status} tone={TONE[row.status]} />
                           <Show when={row.reject_reason}><span class="table-secondary">{row.reject_reason}</span></Show>
