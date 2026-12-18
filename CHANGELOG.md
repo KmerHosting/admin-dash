@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.29.0...v0.30.0) (2026-12-18)
+
+
+### Features
+
+* **free-vps:** show the customer's cancel reason ([#21](https://github.com/KmerHosting/admin-dash-rust/issues/21)) ([4670258](https://github.com/KmerHosting/admin-dash-rust/commit/4670258fc864f78d2c8a14afe3e7c0d7522e8566)), closes [#20](https://github.com/KmerHosting/admin-dash-rust/issues/20)
+
 ## [0.29.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.28.0...v0.29.0) (2026-12-18)
 
 
