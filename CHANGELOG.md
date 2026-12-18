@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.24.1...v0.25.0) (2026-12-18)
+
+
+### Features
+
+* Free VPS requests and LXC hosts panels ([#6](https://github.com/KmerHosting/admin-dash-rust/issues/6)) ([9817c8b](https://github.com/KmerHosting/admin-dash-rust/commit/9817c8b09560d35e885d144773443ae673a1ce69))
+
 ## [0.24.1](https://github.com/KmerHosting/admin-dash-rust/compare/v0.24.0...v0.24.1) (2026-12-15)
 
 
