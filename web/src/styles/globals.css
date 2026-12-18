@@ -318,3 +318,11 @@ code { padding: .125rem .25rem; border-radius: .25rem; background: var(--cds-lay
   opacity: 1;
 }
 .cds--password-input-wrapper .cds--password-input { padding-inline-end: 2.5rem; }
+
+/* LXC hosts panel: usage bars. */
+.host-usage { min-inline-size: 14rem; margin-block: .25rem; }
+.host-usage__label { display: flex; justify-content: space-between; gap: 1rem; font-size: .75rem; color: var(--cds-text-secondary); }
+.host-usage__track { block-size: .25rem; background: var(--cds-layer-accent); }
+.host-usage__fill { block-size: 100%; background: var(--cds-support-success); }
+.host-usage__fill--high { background: var(--cds-support-warning); }
+.host-default .cds--label { display: none; }

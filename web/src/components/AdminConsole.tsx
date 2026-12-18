@@ -22,6 +22,8 @@ import { PartnersPanel } from './PartnersPanel';
 import { AffiliateProgramPanel } from './AffiliateProgramPanel';
 import { ApiKeysPanel, CashbackPanel, DebtsPanel, DonationsPanel, NewsletterPanel } from './DataToolsPanels';
 import { RefundRequestsPanel } from './RefundRequestsPanel';
+import { FreeVpsRequestsPanel } from './FreeVpsRequestsPanel';
+import { LxcHostsPanel } from './LxcHostsPanel';
 import { UserDetail, type UserDialog } from './UserDetail';
 import { AdminAccountAnalysisView } from './ServiceAnalysis';
 import { AuditLogPanel } from './AuditLogPanel';
@@ -51,6 +53,8 @@ const sections = {
   customPlans: { nav: 'Custom plans', title: 'Custom plans', description: 'Build an LXC server with its own size, price and features for one customer.', icon: TagIcon },
   referrals: { title: 'Referrals', description: 'Customer referral program: referral links, welcome credits, commission state and referral liability.', icon: ChartBar },
   refunds: { title: 'Refund requests', description: 'Review 30-day money-back guarantee requests from customers and credit approved refunds to their account balance.', icon: Receipt },
+  freeVps: { nav: 'Free VPS requests', title: 'Free VPS requests', description: 'Review Free VPS requests with their share screenshot, then approve or reject with a reason the customer sees.', icon: Report },
+  lxcHosts: { nav: 'LXC hosts', title: 'LXC hosts', description: 'Servers customers can order LXC VPS on: usage, status, availability, order and default host.', icon: Dash },
   affiliates: { title: 'Affiliates', description: 'Affiliate program for promoters: review applications from kmerhosting.com/affiliates/apply, set commission rates and pay out commissions.', icon: Money },
   support: { title: 'Support requests', description: 'Review support requests submitted from the central customer dash.', icon: Email },
   events: { title: 'Customer events', description: 'Recent product notifications, lifecycle events and customer-facing warnings.', icon: Notification },
@@ -67,14 +71,14 @@ const LIST_LIMIT = 500;
 const limits = [10, 25, 50, 100, 250, 500, 1000];
 const navigationGroups: Array<{ label: string; icon: IconComponent; keys: SectionKey[] }> = [
   { label: 'Operations', icon: Dash, keys: ['overview', 'maintenance'] },
-  { label: 'Customers and services', icon: UserMultiple, keys: ['users', 'services', 'partners'] },
+  { label: 'Customers and services', icon: UserMultiple, keys: ['users', 'services', 'partners', 'freeVps', 'lxcHosts'] },
   { label: 'Billing', icon: Wallet, keys: ['payments', 'paymentsHealth', 'debts', 'renewals', 'offers', 'customPlans', 'referrals', 'affiliates', 'donations', 'cashback', 'refunds'] },
   { label: 'Customer operations', icon: Email, keys: ['support', 'events', 'activity', 'newsletter'] },
   { label: 'Security and integrations', icon: Security, keys: ['security', 'audit', 'oauth', 'apiKeys'] },
 ];
 const sideNavModeStorageKey = 'kmerhosting_admin_sidenav_mode';
 /** Sections that render one self-loading panel under the section heading. */
-const panelSections: SectionKey[] = ['maintenance', 'debts', 'apiKeys', 'newsletter', 'donations', 'cashback', 'offers', 'customPlans', 'partners', 'affiliates', 'refunds', 'audit', 'paymentsHealth'];
+const panelSections: SectionKey[] = ['maintenance', 'debts', 'apiKeys', 'newsletter', 'donations', 'cashback', 'offers', 'customPlans', 'partners', 'affiliates', 'refunds', 'freeVps', 'lxcHosts', 'audit', 'paymentsHealth'];
 const renewalLimits = limits.map((limit) => ({ value: String(limit), text: `Next ${limit}` }));
 const activityLimits = limits.map((limit) => ({ value: String(limit), text: `Show ${limit}` }));
 
@@ -377,6 +381,8 @@ export function AdminConsole(props: { session: SessionResponse; onSignOut: () =>
       case 'maintenance': return <MaintenancePanel onNotice={setNotice} onError={setError} />;
       case 'partners': return <PartnersPanel onNotice={setNotice} onError={setError} />;
       case 'affiliates': return <AffiliateProgramPanel onNotice={setNotice} onError={setError} />;
+      case 'freeVps': return <FreeVpsRequestsPanel onNotice={setNotice} onError={setError} />;
+      case 'lxcHosts': return <LxcHostsPanel onNotice={setNotice} onError={setError} />;
       case 'refunds': return <RefundRequestsPanel onNotice={setNotice} onError={setError} />;
       case 'customPlans': return <CustomPlansPanel onNotice={setNotice} onError={setError} />;
       default: return <OffersPanel onNotice={setNotice} onError={setError} />;
