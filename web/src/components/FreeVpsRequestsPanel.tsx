@@ -9,7 +9,7 @@ import { StatusDot } from './StatusDot';
 // Approving only marks the request; the LXC portal creates the free server afterwards (admin-data-tools function).
 
 type FreeVpsRequest = {
-  id: string; user_id: string; host_id: string; distribution: string; hostname: string; share_note: string | null; screenshot_path_2?: string | null;
+  id: string; user_id: string; host_id: string; distribution: string; hostname: string; share_note: string | null; heard_from?: string | null; screenshot_path_2?: string | null;
   status: 'pending' | 'approved' | 'rejected' | 'cancelled'; reject_reason: string | null; request_ip: string | null; request_country: string | null;
   provision_error: string | null; created_at: string; reviewed_at: string | null;
   email: string; signupAt: string | null; profileCountry: string | null; lastSignInAt: string | null;
@@ -110,7 +110,7 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
                 <TableHead>
                   <TableRow>
                     <TableHeader>Customer</TableHeader><TableHeader>Signed up</TableHeader><TableHeader>Country and IP</TableHeader><TableHeader>Host</TableHeader>
-                    <TableHeader>Requested</TableHeader><TableHeader>Note</TableHeader><TableHeader>Screenshot</TableHeader><TableHeader>Status</TableHeader><TableHeader>Decision</TableHeader>
+                    <TableHeader>Requested</TableHeader><TableHeader>Note</TableHeader><TableHeader>Heard about us</TableHeader><TableHeader>Screenshot</TableHeader><TableHeader>Status</TableHeader><TableHeader>Decision</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -123,6 +123,7 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
                         <TableCell>{row.host_id}</TableCell>
                         <TableCell>{formatDate(row.created_at)}</TableCell>
                         <TableCell>{row.share_note || '—'}</TableCell>
+                        <TableCell>{row.heard_from || '—'}</TableCell>
                         <TableCell><Button kind="ghost" size="sm" onClick={() => void openProof(row, 1)}>Screenshot 1</Button>
                           <Show when={row.screenshot_path_2}><Button kind="ghost" size="sm" onClick={() => void openProof(row, 2)}>Screenshot 2</Button></Show></TableCell>
                         <TableCell>
