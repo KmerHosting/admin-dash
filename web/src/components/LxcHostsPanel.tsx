@@ -24,7 +24,7 @@ function Bar(props: { label: string; used: number; max: number; unit?: string })
     <div class="host-usage">
       <div class="host-usage__label"><span>{props.label}</span><span>{props.used}{props.unit || ''} / {props.max}{props.unit || ''} ({pct()}%)</span></div>
       <div class="host-usage__track" role="progressbar" aria-label={props.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct()}>
-        <div class={`host-usage__fill${pct() >= 90 ? ' host-usage__fill--high' : ''}`} style={{ width: `${pct()}%` }} />
+        <div class={`host-usage__fill host-usage__fill--p${Math.round(pct() / 5) * 5}${pct() >= 90 ? ' host-usage__fill--high' : ''}`} />
       </div>
     </div>
   );
