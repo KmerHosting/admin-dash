@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.29.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.28.0...v0.29.0) (2026-12-18)
+
+
+### Features
+
+* **free-vps:** delete screenshots by hand ([5b1f579](https://github.com/KmerHosting/admin-dash-rust/commit/5b1f57989fc784726042bb8e5fbbadf40561fdf7))
+* **free-vps:** delete screenshots by hand ([c68ef78](https://github.com/KmerHosting/admin-dash-rust/commit/c68ef78b5b92f191c3d9ef0444e4d7059431fe39)), closes [#17](https://github.com/KmerHosting/admin-dash-rust/issues/17)
+
 ## [0.28.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.27.0...v0.28.0) (2026-12-18)
 
 
