@@ -318,3 +318,32 @@ code { padding: .125rem .25rem; border-radius: .25rem; background: var(--cds-lay
   opacity: 1;
 }
 .cds--password-input-wrapper .cds--password-input { padding-inline-end: 2.5rem; }
+
+/* LXC hosts panel: usage bars. */
+.host-usage { min-inline-size: 14rem; margin-block: .25rem; }
+.host-usage__label { display: flex; justify-content: space-between; gap: 1rem; font-size: .75rem; color: var(--cds-text-secondary); }
+.host-usage__track { block-size: .25rem; background: var(--cds-layer-accent); }
+.host-usage__fill { block-size: 100%; background: var(--cds-support-success); }
+.host-usage__fill--high { background: var(--cds-support-warning); }
+.host-default .cds--label { display: none; }
+.host-usage__fill--p0 { inline-size: 0%; }
+.host-usage__fill--p5 { inline-size: 5%; }
+.host-usage__fill--p10 { inline-size: 10%; }
+.host-usage__fill--p15 { inline-size: 15%; }
+.host-usage__fill--p20 { inline-size: 20%; }
+.host-usage__fill--p25 { inline-size: 25%; }
+.host-usage__fill--p30 { inline-size: 30%; }
+.host-usage__fill--p35 { inline-size: 35%; }
+.host-usage__fill--p40 { inline-size: 40%; }
+.host-usage__fill--p45 { inline-size: 45%; }
+.host-usage__fill--p50 { inline-size: 50%; }
+.host-usage__fill--p55 { inline-size: 55%; }
+.host-usage__fill--p60 { inline-size: 60%; }
+.host-usage__fill--p65 { inline-size: 65%; }
+.host-usage__fill--p70 { inline-size: 70%; }
+.host-usage__fill--p75 { inline-size: 75%; }
+.host-usage__fill--p80 { inline-size: 80%; }
+.host-usage__fill--p85 { inline-size: 85%; }
+.host-usage__fill--p90 { inline-size: 90%; }
+.host-usage__fill--p95 { inline-size: 95%; }
+.host-usage__fill--p100 { inline-size: 100%; }
