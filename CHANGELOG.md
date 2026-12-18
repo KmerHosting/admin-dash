@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.31.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.30.0...v0.31.0) (2026-12-18)
+
+
+### Features
+
+* **admin:** blocked email domains panel ([acfd7b4](https://github.com/KmerHosting/admin-dash-rust/commit/acfd7b40dc99afe5ca0f84af27e603bd36b5cca0))
+* **admin:** blocked email domains panel ([0b43517](https://github.com/KmerHosting/admin-dash-rust/commit/0b43517a4f45857acc1156ae730b4de80927c490)), closes [#23](https://github.com/KmerHosting/admin-dash-rust/issues/23)
+
 ## [0.30.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.29.0...v0.30.0) (2026-12-18)
 
 
