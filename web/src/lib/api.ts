@@ -113,3 +113,24 @@ export async function affiliateProgramRequest<T>(action: string, body: Record<st
 export async function dataToolsRequest<T>(action: string, body: Record<string, unknown> = {}): Promise<T> {
   return request<T>('/functions/v1/admin-data-tools', { ...body, action });
 }
+
+// Login-attempt journal (KmerHosting/kmerhosting-supabase#44): every sign-in on the servers (SSH,
+// mail, databases, LXC panel) and on the Dashboard and Admin Console.
+export type LoginAttemptFilters = { from: string; to: string; host?: string; service?: string; result?: string; country?: string };
+export type LoginBucket = { key: string | number; attempts: number; failures: number; ips?: number; country?: string | null; services?: string; lastSeen?: string };
+export type LoginSummary = {
+  totals: { attempts: number; failures: number; successes: number; distinctIps: number; countries: number };
+  byCountry: LoginBucket[]; byHourOfDay: LoginBucket[]; byService: LoginBucket[]; byHost: LoginBucket[]; byDay: LoginBucket[];
+  topIps: LoginBucket[]; topUsernames: LoginBucket[];
+  hosts: string[]; services: string[];
+  olderDaily: { attempts?: number | null; failures?: number | null };
+};
+export type LoginAttemptRow = { hour: string; host: string; service: string; ip: string; result: string; username: string; country: string | null; attempts: number; last_seen: string };
+
+export async function loginAttemptsSummary(filters: LoginAttemptFilters) {
+  return authRequest<{ from: string; to: string; summary: LoginSummary }>('/admin/security/logins', filters);
+}
+
+export async function loginAttemptsRows(filters: LoginAttemptFilters) {
+  return authRequest<{ rows: LoginAttemptRow[] }>('/admin/security/logins', { ...filters, mode: 'rows' });
+}
