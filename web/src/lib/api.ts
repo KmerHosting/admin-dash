@@ -134,3 +134,19 @@ export async function loginAttemptsSummary(filters: LoginAttemptFilters) {
 export async function loginAttemptsRows(filters: LoginAttemptFilters) {
   return authRequest<{ rows: LoginAttemptRow[] }>('/admin/security/logins', { ...filters, mode: 'rows' });
 }
+
+export type SignupFailureFilters = { from: string; to: string; reason?: string; country?: string; domain?: string };
+export type SignupFailureSummary = {
+  totals: { attempts: number; emails: number; domains: number; ips: number };
+  byReason: Array<{ key: string; attempts: number }>; byDomain: Array<{ key: string; attempts: number }>; byCountry: Array<{ key: string; attempts: number }>;
+  recent: Array<{ occurredAt: string; email: string; reason: string; source: string; ip: string | null; country: string | null }>;
+};
+export type SignupFailureRow = { occurred_at: string; email: string; domain: string; reason: string; source: string; ip: string | null; country: string | null; user_agent: string | null };
+
+export async function signupFailuresSummary(filters: SignupFailureFilters) {
+  return authRequest<{ summary: SignupFailureSummary }>('/admin/security/signups', filters);
+}
+
+export async function signupFailuresRows(filters: SignupFailureFilters) {
+  return authRequest<{ rows: SignupFailureRow[] }>('/admin/security/signups', { ...filters, mode: 'rows' });
+}

@@ -26,6 +26,7 @@ import { FreeVpsRequestsPanel } from './FreeVpsRequestsPanel';
 import { LxcHostsPanel } from './LxcHostsPanel';
 import { BlockedDomainsPanel } from './BlockedDomainsPanel';
 import { LoginAttemptsPanel } from './LoginAttemptsPanel';
+import { SignupFailuresPanel } from './SignupFailuresPanel';
 import { UserDetail, type UserDialog } from './UserDetail';
 import { AdminAccountAnalysisView } from './ServiceAnalysis';
 import { AuditLogPanel } from './AuditLogPanel';
@@ -64,6 +65,7 @@ const sections = {
   activity: { title: 'Delivery activity', description: 'System reminders and outbound email recorded during the last seven days.', icon: Activity },
   security: { title: 'Active sessions', description: 'Inspect and revoke active customer Supabase Auth sessions.', icon: Locked },
   loginAttempts: { nav: 'Login attempts', title: 'Login attempts', description: 'Every sign-in attempt on the servers (SSH, mail, databases, LXC panel) and on the Dashboard and Admin Console, by country, hour, service, host, IP and username.', icon: Security },
+  signupFailures: { nav: 'Failed sign-ups', title: 'Failed sign-ups', description: 'Email addresses whose sign-up failed: refused by the signup guard (blocked domain, invalid) or stopped by an error (rate limit, captcha), by reason, domain and country.', icon: Security },
   audit: { title: 'Audit log', description: 'Who did what: administrative and security actions recorded by the platform.', icon: Report },
   oauth: { title: 'MCP connections', description: 'Review and revoke user-authorized ChatGPT, Claude and Gemini connections.', icon: Plug },
   maintenance: { title: 'Maintenance', description: 'Put the website, the customer Dashboard or the LXC platform in maintenance, with a reason and an expected return time.', icon: Construction },
@@ -78,11 +80,11 @@ const navigationGroups: Array<{ label: string; icon: IconComponent; keys: Sectio
   { label: 'Customers and services', icon: UserMultiple, keys: ['users', 'services', 'partners', 'freeVps', 'lxcHosts', 'blockedDomains'] },
   { label: 'Billing', icon: Wallet, keys: ['payments', 'paymentsHealth', 'debts', 'renewals', 'offers', 'customPlans', 'referrals', 'affiliates', 'donations', 'cashback', 'refunds'] },
   { label: 'Customer operations', icon: Email, keys: ['support', 'events', 'activity', 'newsletter'] },
-  { label: 'Security and integrations', icon: Security, keys: ['security', 'loginAttempts', 'audit', 'oauth', 'apiKeys'] },
+  { label: 'Security and integrations', icon: Security, keys: ['security', 'loginAttempts', 'signupFailures', 'audit', 'oauth', 'apiKeys'] },
 ];
 const sideNavModeStorageKey = 'kmerhosting_admin_sidenav_mode';
 /** Sections that render one self-loading panel under the section heading. */
-const panelSections: SectionKey[] = ['maintenance', 'debts', 'apiKeys', 'newsletter', 'donations', 'cashback', 'offers', 'customPlans', 'partners', 'affiliates', 'refunds', 'freeVps', 'lxcHosts', 'blockedDomains', 'loginAttempts', 'audit', 'paymentsHealth'];
+const panelSections: SectionKey[] = ['maintenance', 'debts', 'apiKeys', 'newsletter', 'donations', 'cashback', 'offers', 'customPlans', 'partners', 'affiliates', 'refunds', 'freeVps', 'lxcHosts', 'blockedDomains', 'loginAttempts', 'signupFailures', 'audit', 'paymentsHealth'];
 const renewalLimits = limits.map((limit) => ({ value: String(limit), text: `Next ${limit}` }));
 const activityLimits = limits.map((limit) => ({ value: String(limit), text: `Show ${limit}` }));
 
@@ -389,6 +391,7 @@ export function AdminConsole(props: { session: SessionResponse; onSignOut: () =>
       case 'lxcHosts': return <LxcHostsPanel onNotice={setNotice} onError={setError} />;
       case 'blockedDomains': return <BlockedDomainsPanel onNotice={setNotice} onError={setError} />;
       case 'loginAttempts': return <LoginAttemptsPanel onError={setError} />;
+      case 'signupFailures': return <SignupFailuresPanel onError={setError} />;
       case 'refunds': return <RefundRequestsPanel onNotice={setNotice} onError={setError} />;
       case 'customPlans': return <CustomPlansPanel onNotice={setNotice} onError={setError} />;
       default: return <OffersPanel onNotice={setNotice} onError={setError} />;

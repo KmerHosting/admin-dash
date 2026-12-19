@@ -14,3 +14,9 @@ describe('login attempts labels', () => {
     expect(countryName(null)).toBe('Unknown');
   });
 });
+
+import { reasonName } from './SignupFailuresPanel';
+test('sign-up reasons by name', () => {
+  expect(reasonName('disposable')).toBe('Blocked domain');
+  expect(reasonName('some_new_code')).toBe('some new code');
+});
