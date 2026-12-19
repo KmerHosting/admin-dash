@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.31.0...v0.32.0) (2026-12-19)
+
+
+### Features
+
+* **security:** Login attempts and Failed sign-ups pages ([#26](https://github.com/KmerHosting/admin-dash-rust/issues/26)) ([fd91192](https://github.com/KmerHosting/admin-dash-rust/commit/fd91192271fd82a2802e94489b416862e804abca))
+
 ## [0.31.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.30.0...v0.31.0) (2026-12-18)
 
 
