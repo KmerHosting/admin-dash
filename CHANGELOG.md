@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.32.0...v0.33.0) (2026-12-19)
+
+
+### Features
+
+* **security:** entry path column, breakdown, filter and CSV ([#28](https://github.com/KmerHosting/admin-dash-rust/issues/28)) ([40e02df](https://github.com/KmerHosting/admin-dash-rust/commit/40e02df1dd8dee30d777bd0bad361e4e89298a2d))
+
 ## [0.32.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.31.0...v0.32.0) (2026-12-19)
 
 
