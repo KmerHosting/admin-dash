@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.33.0...v0.34.0) (2026-12-19)
+
+
+### Features
+
+* **lxc:** LXC servers page and abuse alerts with verification tools ([#31](https://github.com/KmerHosting/admin-dash-rust/issues/31)) ([5f027ef](https://github.com/KmerHosting/admin-dash-rust/commit/5f027ef6995c8882edf7b98e932e2230e7b0d8f0))
+
 ## [0.33.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.32.0...v0.33.0) (2026-12-19)
 
 
