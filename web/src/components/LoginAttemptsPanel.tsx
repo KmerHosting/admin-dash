@@ -35,6 +35,11 @@ export function serviceName(key: string) {
   return key;
 }
 
+/** Entry path as stored ('' for rows recorded before entry paths existed). */
+export function entryName(key: string | null | undefined) {
+  return key ? key : 'Not recorded';
+}
+
 export function countryName(code: string | null | undefined) {
   if (!code) return 'Unknown';
   try {
@@ -52,6 +57,7 @@ export function LoginAttemptsPanel(props: { onError: (message: string) => void }
   const [service, setService] = createSignal('');
   const [result, setResult] = createSignal('');
   const [country, setCountry] = createSignal('');
+  const [entry, setEntry] = createSignal('');
   const [summary, setSummary] = createSignal<LoginSummary | null>(null);
   const [loading, setLoading] = createSignal(false);
   const [exporting, setExporting] = createSignal(false);
@@ -59,7 +65,7 @@ export function LoginAttemptsPanel(props: { onError: (message: string) => void }
   const filters = (): LoginAttemptFilters => {
     const to = new Date();
     const from = new Date(to.getTime() - Number(period()) * 86_400_000);
-    return { from: from.toISOString(), to: to.toISOString(), host: host() || undefined, service: service() || undefined, result: result() || undefined, country: country().trim().toUpperCase() || undefined };
+    return { from: from.toISOString(), to: to.toISOString(), host: host() || undefined, service: service() || undefined, result: result() || undefined, country: country().trim().toUpperCase() || undefined, entry: entry() || undefined };
   };
 
   const load = async () => {
@@ -78,8 +84,8 @@ export function LoginAttemptsPanel(props: { onError: (message: string) => void }
     setExporting(true);
     try {
       const { rows } = await loginAttemptsRows(filters());
-      downloadCsv('login-attempts', ['Hour (UTC)', 'Last seen (UTC)', 'Host', 'Service', 'Result', 'IP', 'Country', 'Username', 'Attempts'],
-        rows.map((row) => [row.hour, row.last_seen, row.host, row.service, row.result, row.ip, row.country || '', row.username, row.attempts]));
+      downloadCsv('login-attempts', ['Hour (UTC)', 'Last seen (UTC)', 'Host', 'Service', 'Entry path', 'Result', 'IP', 'Country', 'Username', 'Attempts'],
+        rows.map((row) => [row.hour, row.last_seen, row.host, row.service, row.entry || '', row.result, row.ip, row.country || '', row.username, row.attempts]));
     } catch (error) {
       props.onError(error instanceof Error ? error.message : 'Unable to export the login attempts.');
     } finally {
@@ -89,6 +95,7 @@ export function LoginAttemptsPanel(props: { onError: (message: string) => void }
 
   const hostOptions = () => [{ value: '', text: 'All hosts' }, ...[...new Set([...(summary()?.hosts || []), 'dash.kmerhosting.com', 'admin.dash.kmerhosting.com'])].sort().map((value) => ({ value, text: value }))];
   const serviceOptions = () => [{ value: '', text: 'All services' }, ...[...new Set(summary()?.services || [])].sort().map((value) => ({ value, text: serviceName(value) }))];
+  const entryOptions = () => [{ value: '', text: 'All entry paths' }, ...[...new Set([...(summary()?.entries || []), ...(entry() ? [entry()] : [])])].sort().map((value) => ({ value, text: value }))];
   const hours = () => {
     const byHour = new Map((summary()?.byHourOfDay || []).map((item) => [Number(item.key), item]));
     return Array.from({ length: 24 }, (_, hour) => ({ label: `${String(hour).padStart(2, '0')}:00`, value: Number(byHour.get(hour)?.attempts || 0) }));
@@ -101,6 +108,7 @@ export function LoginAttemptsPanel(props: { onError: (message: string) => void }
         <Select id="login-period" size="sm" labelText="Period" value={period()} options={PERIODS} onChange={(event) => setPeriod(event.currentTarget.value)} />
         <Select id="login-host" size="sm" labelText="Host" value={host()} options={hostOptions()} onChange={(event) => setHost(event.currentTarget.value)} />
         <Select id="login-service" size="sm" labelText="Service" value={service()} options={serviceOptions()} onChange={(event) => setService(event.currentTarget.value)} />
+        <Select id="login-entry" size="sm" labelText="Entry path" value={entry()} options={entryOptions()} onChange={(event) => setEntry(event.currentTarget.value)} />
         <Select id="login-result" size="sm" labelText="Result" value={result()} options={RESULTS} onChange={(event) => setResult(event.currentTarget.value)} />
         <TextInput id="login-country" size="sm" labelText="Country (ISO code)" placeholder="CM" maxLength={2} value={country()} onInput={(event) => setCountry(event.currentTarget.value)} />
         <Button type="submit" size="sm" renderIcon={Renew} disabled={loading()}>Apply</Button>
@@ -141,10 +149,38 @@ export function LoginAttemptsPanel(props: { onError: (message: string) => void }
                     <CarbonLineChart wide title="Attempts per day" description="All results in the period." items={data().byDay.map((item) => ({ label: String(item.key), value: item.attempts }))} />
                     <CarbonBarChart title="Hour of the day" description="Douala time (UTC+1)." items={hours()} />
                     <CarbonBarChart title="By service" description="SSH, mail ports, databases, panels." items={data().byService.map((item) => ({ label: serviceName(String(item.key)), value: item.attempts }))} />
+                    <CarbonBarChart title="By entry path" description="Port and protocol, or method and page." items={(data().byEntry || []).slice(0, 12).map((item) => ({ label: entryName(String(item.key)), value: item.attempts }))} />
                     <CarbonBarChart title="By host" description="Servers and portals." items={data().byHost.map((item) => ({ label: String(item.key), value: item.attempts }))} />
                     <CarbonBarChart title="Top countries" description="From DB-IP Lite or Cloudflare." items={data().byCountry.slice(0, 10).map((item) => ({ label: countryName(String(item.key)), value: item.attempts }))} />
                   </div>
                 </div>
+              </Layer>
+            </Column>
+
+            <Column sm={4} md={8} lg={16} class="home-cell">
+              <Layer withBackground class="dash-section home-panel">
+                <SectionHeading title="By entry path" description="By which port, protocol or page the attempts came in. Click one to filter." />
+                <TableContainer>
+                  <Table size="sm" aria-label="Login attempts by entry path">
+                    <TableHead><TableRow><TableHeader>Entry path</TableHeader><TableHeader>Attempts</TableHeader><TableHeader>Failed</TableHeader><TableHeader>IPs</TableHeader></TableRow></TableHead>
+                    <TableBody>
+                      <For each={data().byEntry || []}>
+                        {(item) => (
+                          <TableRow>
+                            <TableCell>
+                              <Show when={item.key} fallback={entryName('')}>
+                                <button type="button" class="cds--link" onClick={() => { setEntry(String(item.key)); void load(); }}><code>{String(item.key)}</code></button>
+                              </Show>
+                            </TableCell>
+                            <TableCell>{n(item.attempts)}</TableCell>
+                            <TableCell>{share(item)}%</TableCell>
+                            <TableCell>{n(item.ips)}</TableCell>
+                          </TableRow>
+                        )}
+                      </For>
+                    </TableBody>
+                  </Table>
+                </TableContainer>
               </Layer>
             </Column>
 
@@ -199,7 +235,7 @@ export function LoginAttemptsPanel(props: { onError: (message: string) => void }
                 <SectionHeading title="Top IP addresses" description="The 25 addresses with the most attempts." />
                 <TableContainer>
                   <Table size="sm" aria-label="Top IP addresses">
-                    <TableHead><TableRow><TableHeader>IP</TableHeader><TableHeader>Country</TableHeader><TableHeader>Services</TableHeader><TableHeader>Attempts</TableHeader><TableHeader>State</TableHeader><TableHeader>Last seen</TableHeader></TableRow></TableHead>
+                    <TableHead><TableRow><TableHeader>IP</TableHeader><TableHeader>Country</TableHeader><TableHeader>Services</TableHeader><TableHeader>Entry path</TableHeader><TableHeader>Attempts</TableHeader><TableHeader>State</TableHeader><TableHeader>Last seen</TableHeader></TableRow></TableHead>
                     <TableBody>
                       <For each={data().topIps}>
                         {(item) => (
@@ -207,6 +243,7 @@ export function LoginAttemptsPanel(props: { onError: (message: string) => void }
                             <TableCell><code>{String(item.key)}</code></TableCell>
                             <TableCell>{countryName(item.country)}</TableCell>
                             <TableCell>{String(item.services || '').split(', ').map(serviceName).join(', ')}</TableCell>
+                            <TableCell>{item.entries || entryName('')}</TableCell>
                             <TableCell>{n(item.attempts)}</TableCell>
                             <TableCell>
                               <StatusDot status={item.failures === item.attempts ? 'failed only' : item.failures ? 'some failed' : 'succeeded'} tone={item.failures === item.attempts ? 'error' : item.failures ? 'warning' : 'success'} />

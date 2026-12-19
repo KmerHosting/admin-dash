@@ -34,6 +34,7 @@ export function SignupFailuresPanel(props: { onError: (message: string) => void 
   const [reason, setReason] = createSignal('');
   const [country, setCountry] = createSignal('');
   const [domain, setDomain] = createSignal('');
+  const [entry, setEntry] = createSignal('');
   const [summary, setSummary] = createSignal<SignupFailureSummary | null>(null);
   const [loading, setLoading] = createSignal(false);
   const [exporting, setExporting] = createSignal(false);
@@ -42,7 +43,7 @@ export function SignupFailuresPanel(props: { onError: (message: string) => void 
     const to = new Date();
     return {
       from: new Date(to.getTime() - Number(period()) * 86_400_000).toISOString(), to: to.toISOString(),
-      reason: reason() || undefined, country: country().trim().toUpperCase() || undefined, domain: domain().trim().toLowerCase() || undefined,
+      reason: reason() || undefined, country: country().trim().toUpperCase() || undefined, domain: domain().trim().toLowerCase() || undefined, entry: entry() || undefined,
     };
   };
   const load = async () => {
@@ -61,8 +62,8 @@ export function SignupFailuresPanel(props: { onError: (message: string) => void 
     setExporting(true);
     try {
       const { rows } = await signupFailuresRows(filters());
-      downloadCsv('failed-signups', ['Time (UTC)', 'Email', 'Domain', 'Reason', 'Source', 'IP', 'Country', 'User agent'],
-        rows.map((row) => [row.occurred_at, row.email, row.domain, row.reason, row.source, row.ip || '', row.country || '', row.user_agent || '']));
+      downloadCsv('failed-signups', ['Time (UTC)', 'Email', 'Domain', 'Reason', 'Source', 'Entry path', 'IP', 'Country', 'User agent'],
+        rows.map((row) => [row.occurred_at, row.email, row.domain, row.reason, row.source, row.entry || '', row.ip || '', row.country || '', row.user_agent || '']));
     } catch (error) {
       props.onError(error instanceof Error ? error.message : 'Unable to export the failed sign-ups.');
     } finally {
@@ -70,6 +71,7 @@ export function SignupFailuresPanel(props: { onError: (message: string) => void 
     }
   };
 
+  const entryOptions = () => [{ value: '', text: 'All entry paths' }, ...[...new Set([...(summary()?.byEntry || []).map((item) => item.key).filter(Boolean), ...(entry() ? [entry()] : [])])].sort().map((value) => ({ value, text: value }))];
   const reasonOptions = () => [{ value: '', text: 'All reasons' }, ...[...new Set([...(summary()?.byReason || []).map((item) => item.key), 'disposable', 'invalid'])].map((value) => ({ value, text: reasonName(value) }))];
 
   return (
@@ -77,6 +79,7 @@ export function SignupFailuresPanel(props: { onError: (message: string) => void 
       <form class="admin-offers__toolbar" onSubmit={(event) => { event.preventDefault(); void load(); }}>
         <Select id="signup-period" size="sm" labelText="Period" value={period()} options={PERIODS} onChange={(event) => setPeriod(event.currentTarget.value)} />
         <Select id="signup-reason" size="sm" labelText="Reason" value={reason()} options={reasonOptions()} onChange={(event) => setReason(event.currentTarget.value)} />
+        <Select id="signup-entry" size="sm" labelText="Entry path" value={entry()} options={entryOptions()} onChange={(event) => setEntry(event.currentTarget.value)} />
         <TextInput id="signup-domain" size="sm" labelText="Domain" placeholder="example.com" value={domain()} onInput={(event) => setDomain(event.currentTarget.value)} />
         <TextInput id="signup-country" size="sm" labelText="Country (ISO code)" placeholder="CM" maxLength={2} value={country()} onInput={(event) => setCountry(event.currentTarget.value)} />
         <Button type="submit" size="sm" renderIcon={Renew} disabled={loading()}>Apply</Button>
@@ -107,6 +110,7 @@ export function SignupFailuresPanel(props: { onError: (message: string) => void 
                 <div class="home-charts">
                   <div class="home-charts__grid">
                     <CarbonBarChart title="By reason" description="Auth hook and Dashboard errors." items={data().byReason.map((item) => ({ label: reasonName(item.key), value: item.attempts }))} />
+                    <CarbonBarChart title="By entry path" description="Provider and page of the sign-up." items={(data().byEntry || []).map((item) => ({ label: item.key || 'Not recorded', value: item.attempts }))} />
                     <CarbonBarChart title="Top domains" description="Email domains tried." items={data().byDomain.slice(0, 10).map((item) => ({ label: item.key, value: item.attempts }))} />
                     <CarbonBarChart title="Top countries" description="Known for Dashboard reports." items={data().byCountry.slice(0, 10).map((item) => ({ label: countryName(item.key), value: item.attempts }))} />
                   </div>
@@ -118,7 +122,7 @@ export function SignupFailuresPanel(props: { onError: (message: string) => void 
                 <SectionHeading title="Latest failed sign-ups" description="The 200 most recent; export the CSV for all of them." />
                 <TableContainer>
                   <Table size="sm" aria-label="Latest failed sign-ups">
-                    <TableHead><TableRow><TableHeader>Time</TableHeader><TableHeader>Email</TableHeader><TableHeader>Reason</TableHeader><TableHeader>Source</TableHeader><TableHeader>IP</TableHeader><TableHeader>Country</TableHeader></TableRow></TableHead>
+                    <TableHead><TableRow><TableHeader>Time</TableHeader><TableHeader>Email</TableHeader><TableHeader>Reason</TableHeader><TableHeader>Source</TableHeader><TableHeader>Entry path</TableHeader><TableHeader>IP</TableHeader><TableHeader>Country</TableHeader></TableRow></TableHead>
                     <TableBody>
                       <For each={data().recent}>
                         {(row) => (
@@ -127,6 +131,7 @@ export function SignupFailuresPanel(props: { onError: (message: string) => void 
                             <TableCell><strong>{row.email}</strong></TableCell>
                             <TableCell><StatusDot status={reasonName(row.reason)} tone={row.reason === 'disposable' || row.reason === 'invalid' ? 'error' : 'warning'} /></TableCell>
                             <TableCell>{row.source === 'auth_hook' ? 'Auth hook' : 'Dashboard'}</TableCell>
+                            <TableCell>{row.entry ? <code>{row.entry}</code> : 'Not recorded'}</TableCell>
                             <TableCell><code>{row.ip || ''}</code></TableCell>
                             <TableCell>{countryName(row.country)}</TableCell>
                           </TableRow>
