@@ -20,7 +20,7 @@ export function AccessScreen(props: { onSignedIn: (session: SessionResponse) => 
     setError(null);
     setSubmitting(true);
     try {
-      setChallenge(await authRequest<AdminLoginChallenge>('/admin/auth/login', { email: email(), password: password() }));
+      setChallenge(await authRequest<AdminLoginChallenge>('/admin/auth/login', { email: email(), password: password(), page: window.location.pathname }));
       setPassword('');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to continue.');
@@ -36,7 +36,7 @@ export function AccessScreen(props: { onSignedIn: (session: SessionResponse) => 
     setError(null);
     setSubmitting(true);
     try {
-      props.onSignedIn(await authRequest<SessionResponse>('/admin/auth/verify', { challengeKey: current.challengeKey, code: code() }));
+      props.onSignedIn(await authRequest<SessionResponse>('/admin/auth/verify', { challengeKey: current.challengeKey, code: code(), page: window.location.pathname }));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to continue.');
     } finally {
