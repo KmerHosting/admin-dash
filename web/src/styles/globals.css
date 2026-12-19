@@ -347,3 +347,27 @@ code { padding: .125rem .25rem; border-radius: .25rem; background: var(--cds-lay
 .host-usage__fill--p90 { inline-size: 90%; }
 .host-usage__fill--p95 { inline-size: 95%; }
 .host-usage__fill--p100 { inline-size: 100%; }
+
+/* LXC servers and abuse alerts (LxcServersPanel, AbuseAlertsPanel, LxcServerTools). */
+.lxc-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; margin-block-end: 1rem; }
+.lxc-filters > * { min-inline-size: 12rem; }
+.lxc-filters .cds--search { flex: 1 1 18rem; }
+.lxc-actions { display: flex; flex-wrap: wrap; gap: .25rem; }
+.lxc-owner { padding-inline: 0; }
+.lxc-alert-link { display: block; padding: 0; margin-block-start: .25rem; border: 0; background: none; cursor: pointer; }
+.lxc-tools__text { margin-block-end: 1rem; }
+.lxc-tools__status { display: flex; align-items: center; gap: 1rem; margin-block-end: .75rem; }
+.lxc-tools__block { margin-block: 1.25rem; }
+.lxc-tools__block h3 { font-size: 1rem; font-weight: 600; margin-block-end: .5rem; display: flex; gap: .75rem; align-items: baseline; }
+.lxc-tools__pre { max-block-size: 24rem; overflow: auto; padding: .75rem 1rem; border-radius: .5rem; background: var(--cds-layer-02); font-family: 'Roboto Mono', monospace; font-size: .8125rem; white-space: pre-wrap; word-break: break-word; }
+.lxc-tools__list { display: grid; gap: .375rem; font-size: .875rem; }
+.lxc-tools__buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .75rem; }
+.lxc-terminal { block-size: 28rem; border-radius: .5rem; overflow: hidden; background: var(--cds-background-inverse); padding: .5rem; }
+.abuse-row--unread td:first-child strong { color: var(--cds-link-primary); }
+.abuse-reason { max-inline-size: 36rem; white-space: normal; }
+.abuse-detail { display: grid; gap: .5rem; }
+.abuse-detail__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1.5rem; padding: 1.25rem; border-radius: 1rem; background: var(--cds-layer-01); }
+.abuse-detail__head h3 { font-size: 1.25rem; font-weight: 600; margin-block-end: .5rem; }
+.abuse-detail__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-block-start: .75rem; }
+.abuse-detail__server { display: grid; gap: .25rem; align-content: start; min-inline-size: 16rem; }
+.abuse-detail__section { font-size: 1.125rem; font-weight: 600; margin-block-start: 1.5rem; }

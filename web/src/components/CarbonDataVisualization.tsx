@@ -139,3 +139,40 @@ export function CarbonLineChart(props: ChartProps & { wide?: boolean }) {
     </ChartCell>
   );
 }
+
+export type SeriesPoint = { t: string; v: number };
+
+/**
+ * A measured series against its alert threshold and the container's usual level (abuse alert
+ * evidence): three lines on a time axis, the measure in brand blue.
+ */
+export function CarbonThresholdChart(props: { title: string; description: string; points: SeriesPoint[]; threshold?: number | null; baseline?: number | null; unit?: string }) {
+  const data = () => {
+    const rows: Array<{ group: string; date: Date; value: number }> = [];
+    for (const p of props.points) {
+      const date = new Date(p.t);
+      if (Number.isNaN(date.getTime()) || !Number.isFinite(p.v)) continue;
+      rows.push({ group: 'Measured', date, value: p.v });
+      if (props.threshold != null) rows.push({ group: 'Threshold', date, value: props.threshold });
+      if (props.baseline != null) rows.push({ group: 'Usual level', date, value: props.baseline });
+    }
+    return rows;
+  };
+  const options = () => ({
+    ...common(),
+    height: '15rem',
+    legend: { enabled: true },
+    curve: 'curveMonotoneX',
+    points: { radius: 2 },
+    ...(brandBlue() ? { color: { scale: { Measured: brandBlue() } } } : {}),
+    axes: {
+      bottom: { mapsTo: 'date', scaleType: ScaleTypes.TIME },
+      left: { mapsTo: 'value', scaleType: ScaleTypes.LINEAR, title: props.unit || '' },
+    },
+  });
+  return (
+    <ChartCell title={props.title} description={props.description} empty={!data().length} wide>
+      <ChartHolder chart={LineChart as unknown as ChartClass} data={data()} options={options()} />
+    </ChartCell>
+  );
+}
