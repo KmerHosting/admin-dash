@@ -15,7 +15,7 @@ action in it is real.
 
 | What | Where |
 | --- | --- |
-| Checkout | `/opt/kmerhosting-test/admin-dash-rust` |
+| Checkout | `/opt/kmerhosting-test/admin-dash` |
 | Binary | `/opt/kmerhosting-test/bin/kmerhosting-admin-dash` (interface embedded) |
 | Unit | `kmerhosting-admin-dash-test.service` ([deploy/test/](deploy/test/kmerhosting-admin-dash-test.service)) |
 | Port | `127.0.0.1:13000` (`PORT`, `HOSTNAME`); check it is free with `ss -ltn` |
@@ -33,8 +33,8 @@ The Supabase address and key are compiled into the interface, so the build is ma
 domain. The publishable key is public: take it from the production Admin Dash's environment.
 
 ```sh
-git clone https://github.com/KmerHosting/admin-dash /opt/kmerhosting-test/admin-dash-rust
-cd /opt/kmerhosting-test/admin-dash-rust/web
+git clone https://github.com/KmerHosting/admin-dash /opt/kmerhosting-test/admin-dash
+cd /opt/kmerhosting-test/admin-dash/web
 bun install --frozen-lockfile
 NEXT_PUBLIC_SUPABASE_URL=https://admin-test.kmerhosting.com/supabase \
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<production publishable key> \
@@ -69,7 +69,7 @@ curl -fsS https://admin-test.kmerhosting.com/healthz
 ## Update
 
 ```sh
-cd /opt/kmerhosting-test/admin-dash-rust && git pull --ff-only
+cd /opt/kmerhosting-test/admin-dash && git pull --ff-only
 # then the Build section again, and:
 systemctl restart kmerhosting-admin-dash-test
 ```
