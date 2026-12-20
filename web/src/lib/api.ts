@@ -150,3 +150,12 @@ export async function signupFailuresSummary(filters: SignupFailureFilters) {
 export async function signupFailuresRows(filters: SignupFailureFilters) {
   return authRequest<{ rows: SignupFailureRow[] }>('/admin/security/signups', { ...filters, mode: 'rows' });
 }
+
+export type BlockedDomainUser = {
+  user_id: string; email: string; domain: string; reason: string; created_at: string; last_sign_in_at: string | null;
+  active_services: number; free_services: number; service_names: string | null;
+};
+
+export async function blockedDomainUsers() {
+  return authRequest<{ rows: BlockedDomainUser[] }>('/admin/security/blocked-domain-users', {});
+}
