@@ -1,110 +1,110 @@
 # Changelog
 
-## [0.35.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.34.0...v0.35.0) (2026-12-20)
+## [0.35.0](https://github.com/KmerHosting/admin-dash/compare/v0.34.0...v0.35.0) (2026-12-20)
 
 
 ### Features
 
-* **security:** Accounts on blocked domains page ([#33](https://github.com/KmerHosting/admin-dash-rust/issues/33)) ([7c00615](https://github.com/KmerHosting/admin-dash-rust/commit/7c00615d85ef826f515c65f481cd711156350ba8))
+* **security:** Accounts on blocked domains page ([#33](https://github.com/KmerHosting/admin-dash/issues/33)) ([7c00615](https://github.com/KmerHosting/admin-dash/commit/7c00615d85ef826f515c65f481cd711156350ba8))
 
-## [0.34.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.33.0...v0.34.0) (2026-12-19)
-
-
-### Features
-
-* **lxc:** LXC servers page and abuse alerts with verification tools ([#31](https://github.com/KmerHosting/admin-dash-rust/issues/31)) ([5f027ef](https://github.com/KmerHosting/admin-dash-rust/commit/5f027ef6995c8882edf7b98e932e2230e7b0d8f0))
-
-## [0.33.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.32.0...v0.33.0) (2026-12-19)
+## [0.34.0](https://github.com/KmerHosting/admin-dash/compare/v0.33.0...v0.34.0) (2026-12-19)
 
 
 ### Features
 
-* **security:** entry path column, breakdown, filter and CSV ([#28](https://github.com/KmerHosting/admin-dash-rust/issues/28)) ([40e02df](https://github.com/KmerHosting/admin-dash-rust/commit/40e02df1dd8dee30d777bd0bad361e4e89298a2d))
+* **lxc:** LXC servers page and abuse alerts with verification tools ([#31](https://github.com/KmerHosting/admin-dash/issues/31)) ([5f027ef](https://github.com/KmerHosting/admin-dash/commit/5f027ef6995c8882edf7b98e932e2230e7b0d8f0))
 
-## [0.32.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.31.0...v0.32.0) (2026-12-19)
-
-
-### Features
-
-* **security:** Login attempts and Failed sign-ups pages ([#26](https://github.com/KmerHosting/admin-dash-rust/issues/26)) ([fd91192](https://github.com/KmerHosting/admin-dash-rust/commit/fd91192271fd82a2802e94489b416862e804abca))
-
-## [0.31.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.30.0...v0.31.0) (2026-12-18)
+## [0.33.0](https://github.com/KmerHosting/admin-dash/compare/v0.32.0...v0.33.0) (2026-12-19)
 
 
 ### Features
 
-* **admin:** blocked email domains panel ([acfd7b4](https://github.com/KmerHosting/admin-dash-rust/commit/acfd7b40dc99afe5ca0f84af27e603bd36b5cca0))
-* **admin:** blocked email domains panel ([0b43517](https://github.com/KmerHosting/admin-dash-rust/commit/0b43517a4f45857acc1156ae730b4de80927c490)), closes [#23](https://github.com/KmerHosting/admin-dash-rust/issues/23)
+* **security:** entry path column, breakdown, filter and CSV ([#28](https://github.com/KmerHosting/admin-dash/issues/28)) ([40e02df](https://github.com/KmerHosting/admin-dash/commit/40e02df1dd8dee30d777bd0bad361e4e89298a2d))
 
-## [0.30.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.29.0...v0.30.0) (2026-12-18)
-
-
-### Features
-
-* **free-vps:** show the customer's cancel reason ([#21](https://github.com/KmerHosting/admin-dash-rust/issues/21)) ([4670258](https://github.com/KmerHosting/admin-dash-rust/commit/4670258fc864f78d2c8a14afe3e7c0d7522e8566)), closes [#20](https://github.com/KmerHosting/admin-dash-rust/issues/20)
-
-## [0.29.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.28.0...v0.29.0) (2026-12-18)
+## [0.32.0](https://github.com/KmerHosting/admin-dash/compare/v0.31.0...v0.32.0) (2026-12-19)
 
 
 ### Features
 
-* **free-vps:** delete screenshots by hand ([5b1f579](https://github.com/KmerHosting/admin-dash-rust/commit/5b1f57989fc784726042bb8e5fbbadf40561fdf7))
-* **free-vps:** delete screenshots by hand ([c68ef78](https://github.com/KmerHosting/admin-dash-rust/commit/c68ef78b5b92f191c3d9ef0444e4d7059431fe39)), closes [#17](https://github.com/KmerHosting/admin-dash-rust/issues/17)
+* **security:** Login attempts and Failed sign-ups pages ([#26](https://github.com/KmerHosting/admin-dash/issues/26)) ([fd91192](https://github.com/KmerHosting/admin-dash/commit/fd91192271fd82a2802e94489b416862e804abca))
 
-## [0.28.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.27.0...v0.28.0) (2026-12-18)
-
-
-### Features
-
-* **free-vps:** screenshot 3, country column, hide deleted screenshots ([#15](https://github.com/KmerHosting/admin-dash-rust/issues/15)) ([9e4105d](https://github.com/KmerHosting/admin-dash-rust/commit/9e4105dd1b1b000211e2597b9408e4f01b83af36))
-
-## [0.27.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.26.0...v0.27.0) (2026-12-18)
+## [0.31.0](https://github.com/KmerHosting/admin-dash/compare/v0.30.0...v0.31.0) (2026-12-18)
 
 
 ### Features
 
-* **free-vps:** show where the customer heard about us ([b732401](https://github.com/KmerHosting/admin-dash-rust/commit/b7324019cd7c1d87aeeb72c6154467b5af367dfb))
-* **free-vps:** show where the customer heard about us ([652dbca](https://github.com/KmerHosting/admin-dash-rust/commit/652dbca5f5925801ae717e75630e7a48ee046c9f))
+* **admin:** blocked email domains panel ([acfd7b4](https://github.com/KmerHosting/admin-dash/commit/acfd7b40dc99afe5ca0f84af27e603bd36b5cca0))
+* **admin:** blocked email domains panel ([0b43517](https://github.com/KmerHosting/admin-dash/commit/0b43517a4f45857acc1156ae730b4de80927c490)), closes [#23](https://github.com/KmerHosting/admin-dash/issues/23)
 
-## [0.26.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.25.0...v0.26.0) (2026-12-18)
-
-
-### Features
-
-* show the second Free VPS screenshot ([#9](https://github.com/KmerHosting/admin-dash-rust/issues/9)) ([e9605ae](https://github.com/KmerHosting/admin-dash-rust/commit/e9605aef796334b44837699d61e91a93341d9659)), closes [#8](https://github.com/KmerHosting/admin-dash-rust/issues/8)
-
-## [0.25.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.24.1...v0.25.0) (2026-12-18)
+## [0.30.0](https://github.com/KmerHosting/admin-dash/compare/v0.29.0...v0.30.0) (2026-12-18)
 
 
 ### Features
 
-* Free VPS requests and LXC hosts panels ([#6](https://github.com/KmerHosting/admin-dash-rust/issues/6)) ([9817c8b](https://github.com/KmerHosting/admin-dash-rust/commit/9817c8b09560d35e885d144773443ae673a1ce69))
+* **free-vps:** show the customer's cancel reason ([#21](https://github.com/KmerHosting/admin-dash/issues/21)) ([4670258](https://github.com/KmerHosting/admin-dash/commit/4670258fc864f78d2c8a14afe3e7c0d7522e8566)), closes [#20](https://github.com/KmerHosting/admin-dash/issues/20)
 
-## [0.24.1](https://github.com/KmerHosting/admin-dash-rust/compare/v0.24.0...v0.24.1) (2026-12-15)
+## [0.29.0](https://github.com/KmerHosting/admin-dash/compare/v0.28.0...v0.29.0) (2026-12-18)
+
+
+### Features
+
+* **free-vps:** delete screenshots by hand ([5b1f579](https://github.com/KmerHosting/admin-dash/commit/5b1f57989fc784726042bb8e5fbbadf40561fdf7))
+* **free-vps:** delete screenshots by hand ([c68ef78](https://github.com/KmerHosting/admin-dash/commit/c68ef78b5b92f191c3d9ef0444e4d7059431fe39)), closes [#17](https://github.com/KmerHosting/admin-dash/issues/17)
+
+## [0.28.0](https://github.com/KmerHosting/admin-dash/compare/v0.27.0...v0.28.0) (2026-12-18)
+
+
+### Features
+
+* **free-vps:** screenshot 3, country column, hide deleted screenshots ([#15](https://github.com/KmerHosting/admin-dash/issues/15)) ([9e4105d](https://github.com/KmerHosting/admin-dash/commit/9e4105dd1b1b000211e2597b9408e4f01b83af36))
+
+## [0.27.0](https://github.com/KmerHosting/admin-dash/compare/v0.26.0...v0.27.0) (2026-12-18)
+
+
+### Features
+
+* **free-vps:** show where the customer heard about us ([b732401](https://github.com/KmerHosting/admin-dash/commit/b7324019cd7c1d87aeeb72c6154467b5af367dfb))
+* **free-vps:** show where the customer heard about us ([652dbca](https://github.com/KmerHosting/admin-dash/commit/652dbca5f5925801ae717e75630e7a48ee046c9f))
+
+## [0.26.0](https://github.com/KmerHosting/admin-dash/compare/v0.25.0...v0.26.0) (2026-12-18)
+
+
+### Features
+
+* show the second Free VPS screenshot ([#9](https://github.com/KmerHosting/admin-dash/issues/9)) ([e9605ae](https://github.com/KmerHosting/admin-dash/commit/e9605aef796334b44837699d61e91a93341d9659)), closes [#8](https://github.com/KmerHosting/admin-dash/issues/8)
+
+## [0.25.0](https://github.com/KmerHosting/admin-dash/compare/v0.24.1...v0.25.0) (2026-12-18)
+
+
+### Features
+
+* Free VPS requests and LXC hosts panels ([#6](https://github.com/KmerHosting/admin-dash/issues/6)) ([9817c8b](https://github.com/KmerHosting/admin-dash/commit/9817c8b09560d35e885d144773443ae673a1ce69))
+
+## [0.24.1](https://github.com/KmerHosting/admin-dash/compare/v0.24.0...v0.24.1) (2026-12-15)
 
 
 ### Bug Fixes
 
-* **deploy:** read the Next.js admin port from its unit and keep the Rust admin on 23000 ([0f69ab0](https://github.com/KmerHosting/admin-dash-rust/commit/0f69ab01f8afaae336e2b9736a97e1ca52ce44f7))
+* **deploy:** read the Next.js admin port from its unit and keep the Rust admin on 23000 ([0f69ab0](https://github.com/KmerHosting/admin-dash/commit/0f69ab01f8afaae336e2b9736a97e1ca52ce44f7))
 
-## [0.24.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.23.1...v0.24.0) (2026-12-15)
+## [0.24.0](https://github.com/KmerHosting/admin-dash/compare/v0.23.1...v0.24.0) (2026-12-15)
 
 
 ### Features
 
-* **deploy:** static release builds from GitHub, installed without a compiler ([330d56a](https://github.com/KmerHosting/admin-dash-rust/commit/330d56a8b02d14ec95625a001f53760b5fbec338))
+* **deploy:** static release builds from GitHub, installed without a compiler ([330d56a](https://github.com/KmerHosting/admin-dash/commit/330d56a8b02d14ec95625a001f53760b5fbec338))
 
-## [0.23.1](https://github.com/KmerHosting/admin-dash-rust/compare/v0.23.0...v0.23.1) (2026-12-15)
+## [0.23.1](https://github.com/KmerHosting/admin-dash/compare/v0.23.0...v0.23.1) (2026-12-15)
 
 
 ### Bug Fixes
 
-* **ui:** readable disabled buttons, icon fields, lighter auth screens ([ddb4d7c](https://github.com/KmerHosting/admin-dash-rust/commit/ddb4d7c728e478c65388c489fe6427bb09892b61))
+* **ui:** readable disabled buttons, icon fields, lighter auth screens ([ddb4d7c](https://github.com/KmerHosting/admin-dash/commit/ddb4d7c728e478c65388c489fe6427bb09892b61))
 
-## [0.23.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.22.0...v0.23.0) (2026-12-15)
+## [0.23.0](https://github.com/KmerHosting/admin-dash/compare/v0.22.0...v0.23.0) (2026-12-15)
 
 
 ### Features
 
-* **server:** serve the console from an axum binary ([d762107](https://github.com/KmerHosting/admin-dash-rust/commit/d7621076abd4a88680adc658f556b4d3579972ad))
-* **web:** port the console to SolidJS with Carbon styles ([c5ea504](https://github.com/KmerHosting/admin-dash-rust/commit/c5ea5049761b0e98876e4418d28097168203c3d0))
+* **server:** serve the console from an axum binary ([d762107](https://github.com/KmerHosting/admin-dash/commit/d7621076abd4a88680adc658f556b4d3579972ad))
+* **web:** port the console to SolidJS with Carbon styles ([c5ea504](https://github.com/KmerHosting/admin-dash/commit/c5ea5049761b0e98876e4418d28097168203c3d0))

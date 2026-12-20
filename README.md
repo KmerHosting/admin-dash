@@ -9,7 +9,7 @@
 
 **The internal operations console of KmerHosting, with a Rust server and a SolidJS interface.**
 
-[![CI](https://github.com/KmerHosting/admin-dash-rust/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KmerHosting/admin-dash-rust/actions/workflows/ci.yml)
+[![CI](https://github.com/KmerHosting/admin-dash/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KmerHosting/admin-dash/actions/workflows/ci.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 [![Rust 1.85+](https://img.shields.io/badge/rust-1.85%2B-orange.svg?logo=rust)](https://www.rust-lang.org)
 [![SolidJS 1.9](https://img.shields.io/badge/SolidJS-1.9-2c4f7c.svg?logo=solid&logoColor=white)](https://www.solidjs.com)

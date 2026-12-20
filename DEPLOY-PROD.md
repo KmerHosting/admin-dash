@@ -53,7 +53,7 @@ not compiled in). Compare them first with the values of the Next.js unit:
 systemctl show admin.dash.kmerhosting.com.service -p Environment --value | tr ' ' '\n' \
   | grep -E '^NEXT_PUBLIC_SUPABASE_(URL|PUBLISHABLE_KEY)='
 install -d /root/admin-dash-rust-release && cd /root/admin-dash-rust-release
-base=https://github.com/KmerHosting/admin-dash-rust/releases/latest/download   # or .../releases/download/<tag>
+base=https://github.com/KmerHosting/admin-dash/releases/latest/download   # or .../releases/download/<tag>
 curl -fsSLO "$base/kmerhosting-admin-dash-x86_64-linux.tar.gz" && curl -fsSLO "$base/kmerhosting-admin-dash-x86_64-linux.tar.gz.sha256"
 sha256sum -c kmerhosting-admin-dash-x86_64-linux.tar.gz.sha256 && tar -xzf kmerhosting-admin-dash-x86_64-linux.tar.gz
 cat VERSION
@@ -64,7 +64,7 @@ install -m 0755 bin/kmerhosting-admin-dash /usr/local/bin/kmerhosting-admin-dash
 
 ```sh
 # On host77, after exporting the two NEXT_PUBLIC_SUPABASE_* lines shown above:
-git clone https://github.com/KmerHosting/admin-dash-rust && cd admin-dash-rust
+git clone https://github.com/KmerHosting/admin-dash && cd admin-dash
 (cd web && bun install --frozen-lockfile && bun run check)
 (cd server && cargo test --locked && ADMIN_DASH_REQUIRE_WEB=1 cargo build --release --locked)
 ssh root@PRODUCTION install -d /root/admin-dash-rust-release
@@ -122,7 +122,7 @@ nginx -t && systemctl reload nginx
 
 ## 5. Finish (after 48 hours without problems)
 
-Do this only after the dashboard's [step 1](../dash-rust/DEPLOY-PROD.md) has saved its build
+Do this only after the dashboard's [step 1](../dash/DEPLOY-PROD.md) has saved its build
 values to `/etc/dash.kmerhosting.com/build.env`: the dashboard's auto-deploy used to read them from
 the Next.js admin unit.
 

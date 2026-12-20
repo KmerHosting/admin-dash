@@ -33,7 +33,7 @@ The Supabase address and key are compiled into the interface, so the build is ma
 domain. The publishable key is public: take it from the production Admin Dash's environment.
 
 ```sh
-git clone https://github.com/KmerHosting/admin-dash-rust /opt/kmerhosting-test/admin-dash-rust
+git clone https://github.com/KmerHosting/admin-dash /opt/kmerhosting-test/admin-dash-rust
 cd /opt/kmerhosting-test/admin-dash-rust/web
 bun install --frozen-lockfile
 NEXT_PUBLIC_SUPABASE_URL=https://admin-test.kmerhosting.com/supabase \

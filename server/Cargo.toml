@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 description = "KmerHosting Admin Dash: serves the internal operations console (admin.dash.kmerhosting.com)"
 license = "AGPL-3.0-only"
-repository = "https://github.com/KmerHosting/admin-dash-rust"
+repository = "https://github.com/KmerHosting/admin-dash"
 build = "build.rs"
 
 [lib]
