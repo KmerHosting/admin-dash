@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.34.0...v0.35.0) (2026-12-20)
+
+
+### Features
+
+* **security:** Accounts on blocked domains page ([#33](https://github.com/KmerHosting/admin-dash-rust/issues/33)) ([7c00615](https://github.com/KmerHosting/admin-dash-rust/commit/7c00615d85ef826f515c65f481cd711156350ba8))
+
 ## [0.34.0](https://github.com/KmerHosting/admin-dash-rust/compare/v0.33.0...v0.34.0) (2026-12-19)
 
 
