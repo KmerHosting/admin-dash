@@ -42,7 +42,7 @@ The other variables of the Next.js unit are no longer read.
 ## 1. Get the build
 
 Production has no compiler and needs none. The interface, with the two public values, is compiled
-into the one binary. The commands below run in `/root/admin-dash-rust-release`, which ends up
+into the one binary. The commands below run in `/root/admin-dash-release`, which ends up
 holding `bin/` and `deploy/`.
 
 **From a GitHub release.** GitHub builds it with the repository variables
@@ -52,7 +52,7 @@ not compiled in). Compare them first with the values of the Next.js unit:
 ```sh
 systemctl show admin.dash.kmerhosting.com.service -p Environment --value | tr ' ' '\n' \
   | grep -E '^NEXT_PUBLIC_SUPABASE_(URL|PUBLISHABLE_KEY)='
-install -d /root/admin-dash-rust-release && cd /root/admin-dash-rust-release
+install -d /root/admin-dash-release && cd /root/admin-dash-release
 base=https://github.com/KmerHosting/admin-dash/releases/latest/download   # or .../releases/download/<tag>
 curl -fsSLO "$base/kmerhosting-admin-dash-x86_64-linux.tar.gz" && curl -fsSLO "$base/kmerhosting-admin-dash-x86_64-linux.tar.gz.sha256"
 sha256sum -c kmerhosting-admin-dash-x86_64-linux.tar.gz.sha256 && tar -xzf kmerhosting-admin-dash-x86_64-linux.tar.gz
@@ -67,9 +67,9 @@ install -m 0755 bin/kmerhosting-admin-dash /usr/local/bin/kmerhosting-admin-dash
 git clone https://github.com/KmerHosting/admin-dash && cd admin-dash
 (cd web && bun install --frozen-lockfile && bun run check)
 (cd server && cargo test --locked && ADMIN_DASH_REQUIRE_WEB=1 cargo build --release --locked)
-ssh root@PRODUCTION install -d /root/admin-dash-rust-release
+ssh root@PRODUCTION install -d /root/admin-dash-release
 scp server/target/release/kmerhosting-admin-dash root@PRODUCTION:/usr/local/bin/
-scp -r deploy root@PRODUCTION:/root/admin-dash-rust-release/
+scp -r deploy root@PRODUCTION:/root/admin-dash-release/
 ```
 
 A glibc build from host77 runs on production when host77's Ubuntu is not newer
@@ -80,7 +80,7 @@ A glibc build from host77 runs on production when host77's Ubuntu is not newer
 The unit runs with a systemd dynamic account, so no account is created or reused.
 
 ```sh
-cd /root/admin-dash-rust-release
+cd /root/admin-dash-release
 ss -ltnp | grep -q ':23000 ' && echo "port 23000 is taken: stop here"
 install -m 0644 deploy/kmerhosting-admin-dash.service /etc/systemd/system/   # PORT=23000
 systemctl daemon-reload && systemctl enable --now kmerhosting-admin-dash
@@ -103,9 +103,9 @@ old_port=$(systemctl show -p Environment --value admin.dash.kmerhosting.com.serv
 echo "Next.js admin port: ${old_port:?no PORT= in the Next.js unit}"          # 3212 on production
 site=$(readlink -f "$(grep -Rl 'server_name admin.dash.kmerhosting.com' /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ | head -n1)"); echo "$site"
 grep -n proxy_pass "$site"                    # every admin proxy_pass must use $old_port (two on production)
-cp -a "$site" /root/admin.dash.nginx.before-rust
+cp -a "$site" /root/admin.dash.nginx.before-switch
 sed -i "s#proxy_pass http://127.0.0.1:$old_port#proxy_pass http://127.0.0.1:23000#g" "$site"
-diff /root/admin.dash.nginx.before-rust "$site"   # must show each changed proxy_pass; empty means stop
+diff /root/admin.dash.nginx.before-switch "$site"   # must show each changed proxy_pass; empty means stop
 nginx -t && systemctl reload nginx
 curl -fsS https://admin.dash.kmerhosting.com/healthz
 ```
@@ -116,7 +116,7 @@ Sign in with an admin account (password and code), open users, orders, partners 
 ## Rollback (seconds)
 
 ```sh
-cp -a /root/admin.dash.nginx.before-rust "$site"
+cp -a /root/admin.dash.nginx.before-switch "$site"
 nginx -t && systemctl reload nginx
 ```
 
@@ -143,7 +143,7 @@ repository). The timer checks every five minutes; a release whose health check f
 back at once and not retried.
 
 ```sh
-cd /root/admin-dash-rust-release                         # the unpacked release (or a checkout) that holds deploy/
+cd /root/admin-dash-release                         # the unpacked release (or a checkout) that holds deploy/
 install -d -m 0755 /etc/kmerhosting
 install -m 0755 deploy/release-deploy.sh /usr/local/sbin/kh-release-deploy
 install -m 0644 deploy/admin.dash.kmerhosting.com.release.env /etc/kmerhosting/
