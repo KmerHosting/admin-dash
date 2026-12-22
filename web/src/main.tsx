@@ -11,6 +11,9 @@ import { ConfirmProvider } from './components/ConfirmDialog';
 import { adminSignOut, saveStoredSession, storedSession } from './lib/api';
 import type { SessionResponse } from './lib/admin-types';
 import { theme } from './lib/theme';
+import { installStaleReload } from './lib/stale-reload';
+
+installStaleReload();
 
 function Boot() {
   return <div class="boot" role="status" aria-label="Loading"><span class="boot__spinner" aria-hidden="true" /></div>;
