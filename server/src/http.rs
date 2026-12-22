@@ -48,6 +48,33 @@ async fn security_headers(mut response: Response) -> Response {
     response
 }
 
+/// A page opened before an update still asks for the files of the version it was loaded with.
+/// Answering 404 would leave it on an error screen, so a missing script reloads the page instead,
+/// which then loads the current version. It does so once per 20 seconds, to never loop.
+const STALE_SCRIPT: &str = r#"const key = "kh-stale-reload";
+let last = 0;
+try { last = Number(sessionStorage.getItem(key)) || 0; } catch {}
+if (Date.now() - last < 20000) throw new Error("This file is not part of the current version.");
+let saved = false;
+try { sessionStorage.setItem(key, String(Date.now())); saved = true; } catch {}
+if (!saved) throw new Error("This file is not part of the current version.");
+location.reload();
+await new Promise(() => {});
+export {};
+"#;
+
+/// Content type and body for a built script or style sheet this version does not have.
+fn stale_asset(path: &str) -> Option<(&'static str, &'static str)> {
+    let name = path.strip_prefix("/assets/")?;
+    if name.ends_with(".js") {
+        Some(("text/javascript; charset=utf-8", STALE_SCRIPT))
+    } else if name.ends_with(".css") {
+        Some(("text/css; charset=utf-8", ""))
+    } else {
+        None
+    }
+}
+
 async fn serve(method: Method, uri: Uri, headers: HeaderMap) -> Response {
     let head = method == Method::HEAD;
     if method != Method::GET && !head {
@@ -90,6 +117,11 @@ async fn serve(method: Method, uri: Uri, headers: HeaderMap) -> Response {
     }
 
     let lookup = if path == "/" { "/index.html" } else { path };
+    if assets::find(lookup).is_none()
+        && let Some((mime, body)) = stale_asset(path)
+    {
+        return text(StatusCode::OK, mime, body, "no-store", head);
+    }
     match assets::find(lookup) {
         Some(asset) => file(asset, accepts_gzip(&headers), head),
         None if path == "/" => text(
@@ -193,6 +225,16 @@ fn text(status: StatusCode, content_type: &'static str, body: &str, cache: &'sta
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_build_files_reload_the_page() {
+        let (mime, body) = stale_asset("/assets/old-abc123.js").unwrap();
+        assert!(mime.starts_with("text/javascript"));
+        assert!(body.contains("location.reload()"));
+        assert_eq!(stale_asset("/assets/old-abc123.css").unwrap().1, "");
+        assert!(stale_asset("/assets/logo.png").is_none());
+        assert!(stale_asset("/old.js").is_none());
+    }
 
     fn with(value: &'static str) -> HeaderMap {
         let mut headers = HeaderMap::new();

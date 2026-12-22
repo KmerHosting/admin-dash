@@ -68,7 +68,7 @@ async fn unknown_paths_are_not_found() {
         "/missing",
         "/index",
         "/admin/users",
-        "/assets/does-not-exist.js",
+        "/assets/does-not-exist.png",
         "/../server/Cargo.toml",
         "/%2e%2e/etc/passwd",
     ] {
@@ -78,6 +78,15 @@ async fn unknown_paths_are_not_found() {
         let text = String::from_utf8(body(response).await).unwrap();
         assert!(text.contains("This page could not be found."));
     }
+}
+
+#[tokio::test]
+async fn files_of_an_earlier_version_reload_the_page() {
+    let response = send(Method::GET, "/assets/earlier-version.js", None).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+    let text = String::from_utf8(body(response).await).unwrap();
+    assert!(text.contains("location.reload()"));
 }
 
 #[tokio::test]
