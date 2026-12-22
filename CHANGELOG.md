@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.1](https://github.com/KmerHosting/admin-dash/compare/v0.35.0...v0.35.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* reload open tabs after an update ([#40](https://github.com/KmerHosting/admin-dash/issues/40)) ([ca196c2](https://github.com/KmerHosting/admin-dash/commit/ca196c2ae1d4581fa3814452a0873cea6cbca472)), closes [#39](https://github.com/KmerHosting/admin-dash/issues/39)
+
 ## [0.35.0](https://github.com/KmerHosting/admin-dash/compare/v0.34.0...v0.35.0) (2026-12-20)
 
 
