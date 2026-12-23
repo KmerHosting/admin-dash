@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.36.1](https://github.com/KmerHosting/admin-dash/compare/v0.36.0...v0.36.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* restore the notification bar colours ([#45](https://github.com/KmerHosting/admin-dash/issues/45)) ([24b0ff0](https://github.com/KmerHosting/admin-dash/commit/24b0ff0d0c5a0f2ae95f44c0b714978a52ba1d41))
+
 ## [0.36.0](https://github.com/KmerHosting/admin-dash/compare/v0.35.1...v0.36.0) (2026-12-23)
 
 
