@@ -11,6 +11,8 @@ export const SIGNAL_LABELS: Record<string, string> = {
   traffic_spike: 'Outbound traffic spike',
   domain_feed: 'Domain listed in an abuse feed',
   c2_contact: 'Contact with botnet C2',
+  disk_over_limit: 'Disk use above the plan',
+  orphan_server: 'Cancelled server still running',
 };
 
 /** Unit of the measured value of each signal, for the evidence chart. */
@@ -22,6 +24,8 @@ export const SIGNAL_UNITS: Record<string, string> = {
   traffic_spike: 'Mbit/s out',
   domain_feed: 'listed domains',
   c2_contact: 'C2 connections',
+  disk_over_limit: 'GB used',
+  orphan_server: '',
 };
 
 export const STATUS_LABELS: Record<AbuseStatus, string> = { new: 'New', investigating: 'Investigating', confirmed: 'Confirmed', false_positive: 'False positive' };
