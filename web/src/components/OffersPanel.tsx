@@ -8,7 +8,7 @@ import { BannersPanel } from './BannersPanel';
 // Support staff can read this page; only administrators can save (enforced by dashboard-auth).
 type PromoCode = {
   code: string; percent: number; startsAt: string; endsAt: string; products: string[]; active: boolean;
-  description: string | null; createdAt: string; uses: number; discountMicros: number;
+  description: string | null; createdAt: string; minMonths: number; oncePerAccount: boolean; uses: number; discountMicros: number;
 };
 type Redemption = {
   id: string; code: string; product: string; orderRef: string; amountMicros: number; discountMicros: number;
@@ -60,7 +60,14 @@ function toLocalInput(iso: string | null) {
 const TIME_ZONE = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : '';
 const fromLocalInput = (value: string) => value ? new Date(value).toISOString() : '';
 
-type PromoDraft = { code: string; percent: string; startsAt: string; endsAt: string; products: string[]; active: boolean; description: string; existing: boolean };
+const PERIODS = [
+  { months: 1, label: 'Any billing period' }, { months: 3, label: '3 months or more' },
+  { months: 6, label: '6 months or more' }, { months: 12, label: '12 months only' },
+];
+const PERIOD_OPTIONS = PERIODS.map((item) => ({ value: String(item.months), text: item.label }));
+const periodLabel = (months: number) => PERIODS.find((item) => item.months === months)?.label || `${months} months or more`;
+
+type PromoDraft = { minMonths: string; oncePerAccount: boolean; code: string; percent: string; startsAt: string; endsAt: string; products: string[]; active: boolean; description: string; existing: boolean };
 type GrantDraft = { id: string; campaign: string; campaignTitle: string; email: string; fullName: string; product: string; planCode: string; freeMonths: string; claimDeadline: string; note: string };
 
 function PromoStatus(props: { code: PromoCode }) {
@@ -135,11 +142,11 @@ export function OffersPanel(props: { onNotice: (message: string) => void; onErro
     const start = new Date();
     const end = new Date(start.getTime() + 30 * 86_400_000);
     setFormError('');
-    setPromoDraft({ code: '', percent: '10', startsAt: toLocalInput(start.toISOString()), endsAt: toLocalInput(end.toISOString()), products: DEFAULT_PRODUCTS, active: true, description: '', existing: false });
+    setPromoDraft({ code: '', percent: '10', startsAt: toLocalInput(start.toISOString()), endsAt: toLocalInput(end.toISOString()), products: DEFAULT_PRODUCTS, active: true, description: '', minMonths: '1', oncePerAccount: true, existing: false });
   };
   const editPromo = (code: PromoCode) => {
     setFormError('');
-    setPromoDraft({ code: code.code, percent: String(code.percent), startsAt: toLocalInput(code.startsAt), endsAt: toLocalInput(code.endsAt), products: code.products, active: code.active, description: code.description || '', existing: true });
+    setPromoDraft({ code: code.code, percent: String(code.percent), startsAt: toLocalInput(code.startsAt), endsAt: toLocalInput(code.endsAt), products: code.products, active: code.active, description: code.description || '', minMonths: String(code.minMonths || 1), oncePerAccount: code.oncePerAccount !== false, existing: true });
   };
   const newGrant = () => {
     const deadline = new Date(Date.now() + 365 * 86_400_000);
@@ -167,6 +174,7 @@ export function OffersPanel(props: { onNotice: (message: string) => void; onErro
     void save('/admin/offers/promo/save', {
       code, percent, startsAt: fromLocalInput(current.startsAt), endsAt: fromLocalInput(current.endsAt),
       products: current.products, active: current.active, description: current.description,
+      minMonths: Number(current.minMonths), oncePerAccount: current.oncePerAccount,
     }, `Promo code ${code} saved.`);
   };
 
@@ -198,10 +206,10 @@ export function OffersPanel(props: { onNotice: (message: string) => void; onErro
                       {(code) => (
                         <TableRow>
                           <TableCell><strong>{code.code}</strong><Show when={code.description}><br /><small>{code.description}</small></Show></TableCell>
-                          <TableCell>{code.percent}%</TableCell>
+                          <TableCell>{code.percent}%<br /><small>{periodLabel(code.minMonths || 1)}</small></TableCell>
                           <TableCell>{code.products.map(productLabel).join(', ')}</TableCell>
                           <TableCell>{date(code.startsAt)}<br /><small>to {date(code.endsAt)}</small></TableCell>
-                          <TableCell>{code.uses}<br /><small>{usd(code.discountMicros)} off in total</small></TableCell>
+                          <TableCell>{code.uses}<br /><small>{code.oncePerAccount === false ? 'Several uses per customer' : 'One use per customer'}</small><br /><small>{usd(code.discountMicros)} off in total</small></TableCell>
                           <TableCell><PromoStatus code={code} /></TableCell>
                           <TableCell><Show when={canWrite()}><Button size="sm" kind="ghost" renderIcon={Edit} onClick={() => editPromo(code)}>Edit</Button></Show></TableCell>
                         </TableRow>
@@ -311,6 +319,8 @@ export function OffersPanel(props: { onNotice: (message: string) => void; onErro
                     )}
                   </For>
                 </fieldset>
+                <Select id="promo-min-months" labelText="Billing period" helperText="The code works only on orders of this length." value={draft().minMonths} options={PERIOD_OPTIONS} onChange={(event) => setPromoDraft({ ...draft(), minMonths: event.currentTarget.value })} />
+                <Toggle id="promo-once" labelText="One use per customer" labelA="No, every order" labelB="Yes" toggled={draft().oncePerAccount} onToggle={(oncePerAccount) => setPromoDraft({ ...draft(), oncePerAccount })} />
                 <TextInput id="promo-description" labelText="Internal note (optional)" value={draft().description} onInput={(event) => setPromoDraft({ ...draft(), description: event.currentTarget.value })} />
                 <Toggle id="promo-active" labelText="Code accepted" labelA="Off" labelB="On" toggled={draft().active} onToggle={(active) => setPromoDraft({ ...draft(), active })} />
               </div>
