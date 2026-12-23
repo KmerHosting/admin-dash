@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.0](https://github.com/KmerHosting/admin-dash/compare/v0.37.0...v0.38.0) (2026-12-23)
+
+
+### Features
+
+* website clicks page, and Free VPS requests without sharing ([#52](https://github.com/KmerHosting/admin-dash/issues/52)) ([c64529f](https://github.com/KmerHosting/admin-dash/commit/c64529ff2713eaf60aeebe42543a2f7c8b71f041)), closes [#51](https://github.com/KmerHosting/admin-dash/issues/51)
+
 ## [0.37.0](https://github.com/KmerHosting/admin-dash/compare/v0.36.1...v0.37.0) (2026-12-23)
 
 
