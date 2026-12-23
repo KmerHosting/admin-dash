@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.36.0](https://github.com/KmerHosting/admin-dash/compare/v0.35.1...v0.36.0) (2026-12-23)
+
+
+### Features
+
+* show optional shares on Free VPS requests ([#43](https://github.com/KmerHosting/admin-dash/issues/43)) ([a4360dc](https://github.com/KmerHosting/admin-dash/commit/a4360dc212e5c1b11aab3bd127a73b4214682a99))
+
 ## [0.35.1](https://github.com/KmerHosting/admin-dash/compare/v0.35.0...v0.35.1) (2026-12-22)
 
 
