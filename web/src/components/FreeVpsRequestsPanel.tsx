@@ -5,7 +5,7 @@ import { useCanWrite } from '@/lib/permissions';
 import { useConfirm } from './ConfirmDialog';
 import { StatusDot } from './StatusDot';
 
-// Free VPS requests: sharing the offer is optional, with up to three screenshots (an administrator deletes them by hand after the review), an administrator reviews it here.
+// Free VPS requests: an administrator reviews them here. The free server only depends on this approval.
 // Approving only marks the request; the LXC portal creates the free server afterwards (admin-data-tools function).
 
 function countryName(code?: string | null) {
@@ -14,7 +14,7 @@ function countryName(code?: string | null) {
 }
 
 type FreeVpsRequest = {
-  id: string; user_id: string; host_id: string; distribution: string; hostname: string; share_note: string | null; heard_from?: string | null; screenshot_path?: string | null; screenshot_path_2?: string | null; screenshot_path_3?: string | null; share_count?: number | null; user_country?: string | null;
+  id: string; user_id: string; host_id: string; distribution: string; hostname: string;
   status: 'pending' | 'approved' | 'rejected' | 'cancelled'; reject_reason: string | null; cancel_reason?: string | null; request_ip: string | null; request_country: string | null;
   provision_error: string | null; created_at: string; reviewed_at: string | null;
   email: string; signupAt: string | null; profileCountry: string | null; lastSignInAt: string | null;
@@ -49,18 +49,6 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
     }
   };
   createEffect(on(filter, () => { void load(); }));
-
-  const openProof = async (row: FreeVpsRequest, index: 1 | 2 | 3) => {
-    // Open the window first so the browser does not block it, then point it at the 10-minute signed link.
-    const win = window.open('', '_blank');
-    try {
-      const result = await dataToolsRequest<{ url: string }>('admin_free_vps_proof_url', { id: row.id, index });
-      if (win) { win.opener = null; win.location.href = result.url; }
-    } catch (error) {
-      win?.close();
-      props.onError(error instanceof Error ? error.message : 'Unable to open the screenshot.');
-    }
-  };
 
   const approve = async (row: FreeVpsRequest) => {
     const ok = await confirm({
@@ -101,37 +89,11 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
     }
   };
 
-  const hasScreenshots = (row: FreeVpsRequest) => Boolean(row.screenshot_path || row.screenshot_path_2 || row.screenshot_path_3);
-
-  // Kept by the server when the screenshots are deleted; counted from the paths until it is there.
-  const shares = (row: FreeVpsRequest) => row.share_count ?? [row.screenshot_path, row.screenshot_path_2, row.screenshot_path_3].filter(Boolean).length;
-
-  const deleteScreenshots = async (row: FreeVpsRequest) => {
-    const ok = await confirm({
-      title: 'Delete the screenshots?',
-      body: <p>The screenshots uploaded by {row.email || row.user_id} are deleted for good. This cannot be undone.</p>,
-      confirmLabel: 'Delete screenshots',
-      danger: true,
-    });
-    if (!ok) return;
-    setBusy(true);
-    try {
-      await dataToolsRequest('admin_free_vps_delete_screenshots', { id: row.id });
-      props.onNotice(`Screenshots of the request from ${row.email || row.user_id} deleted.`);
-      await load();
-    } catch (error) {
-      props.onError(error instanceof Error ? error.message : 'Unable to delete the screenshots.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <Show when={rows()} fallback={<Loading small withOverlay={false} description="Loading Free VPS requests" />}>
       {(list) => (
         <>
-          <InlineNotification kind="info" lowContrast hideCloseButton title="Sharing is optional" subtitle="Do not reject a request because it has no screenshot. Approving creates the free server on the chosen host." />
-          <Show when={list().length}><p>{list().filter((row) => shares(row) > 0).length} of {list().length} requests in this view shared our link.</p></Show>
+          <InlineNotification kind="info" lowContrast hideCloseButton title="Approving creates the free server on the chosen host" subtitle="A rejected request shows its reason to the customer, who can send a new one." />
           <div class="list-filters">
             <Select id="free-vps-status" size="sm" labelText="Status" value={filter()} options={FILTERS} onChange={(event) => setFilter(event.currentTarget.value)} />
           </div>
@@ -141,7 +103,7 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
                 <TableHead>
                   <TableRow>
                     <TableHeader>Customer</TableHeader><TableHeader>Signed up</TableHeader><TableHeader>Country</TableHeader><TableHeader>IP</TableHeader><TableHeader>Host</TableHeader>
-                    <TableHeader>Requested</TableHeader><TableHeader>Note</TableHeader><TableHeader>Heard about us</TableHeader><TableHeader>Shares</TableHeader><TableHeader>Status</TableHeader><TableHeader>Decision</TableHeader>
+                    <TableHeader>Requested</TableHeader><TableHeader>Status</TableHeader><TableHeader>Decision</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -150,19 +112,10 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
                       <TableRow>
                         <TableCell>{row.email || row.user_id}<span class="table-secondary">{row.hostname} · {row.distribution}</span></TableCell>
                         <TableCell>{formatDate(row.signupAt)}<span class="table-secondary">Last sign-in {formatDate(row.lastSignInAt)}</span></TableCell>
-                        <TableCell>{countryName(row.user_country) || row.profileCountry || row.request_country || '—'}</TableCell>
+                        <TableCell>{countryName(row.profileCountry) || countryName(row.request_country) || '—'}</TableCell>
                         <TableCell>{row.request_ip || '—'}<span class="table-secondary">{row.request_country || ''}</span></TableCell>
                         <TableCell>{row.host_id}</TableCell>
                         <TableCell>{formatDate(row.created_at)}</TableCell>
-                        <TableCell>{row.share_note || '—'}</TableCell>
-                        <TableCell>{row.heard_from || '—'}</TableCell>
-                        <TableCell>
-                          {shares(row) ? `${shares(row)} of 3` : 'Not shared'}
-                          <Show when={shares(row) > 0 && !hasScreenshots(row)}><span class="table-secondary">Screenshots deleted</span></Show>
-                          <Show when={row.screenshot_path}><Button kind="ghost" size="sm" onClick={() => void openProof(row, 1)}>Screenshot 1</Button></Show>
-                          <Show when={row.screenshot_path_2}><Button kind="ghost" size="sm" onClick={() => void openProof(row, 2)}>Screenshot 2</Button></Show>
-                          <Show when={row.screenshot_path_3}><Button kind="ghost" size="sm" onClick={() => void openProof(row, 3)}>Screenshot 3</Button></Show>
-                          <Show when={row.status !== 'pending' && hasScreenshots(row) && canWrite()}><Button kind="danger--ghost" size="sm" disabled={busy()} onClick={() => void deleteScreenshots(row)}>Delete screenshots</Button></Show></TableCell>
                         <TableCell>
                           <StatusDot status={row.status} tone={TONE[row.status]} />
                           <Show when={row.reject_reason}><span class="table-secondary">{row.reject_reason}</span></Show>

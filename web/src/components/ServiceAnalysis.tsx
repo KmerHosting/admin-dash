@@ -151,7 +151,7 @@ export function AdminAccountAnalysisView(props: { analysis: AccountAnalysis | nu
             <p class="admin-service-action-note">Central billing actions are disabled while this service is under billing hold or manual support management.</p>
           </Show>
         }>
-          <p class="admin-service-action-note">Free Hosting is free while the customer uses it; it never charges credit. Without control-panel activity: warning at 14 days, suspension at 20, deletion warning at 27, deletion at 30. <a href="https://kmerhosting.com/docs/services/free-hosting#inactivity-lifecycle" target="_blank" rel="noreferrer">Inactivity rules</a></p>
+          <p class="admin-service-action-note">Free Hosting is free indefinitely; it never charges credit. Without control-panel activity: warning at 27 days, inactive at 30, deletion warning at 57, deletion at 60. <a href="https://kmerhosting.com/docs/services/free-hosting#inactivity-lifecycle" target="_blank" rel="noreferrer">Inactivity rules</a></p>
         </Show>
         <dl class="admin-analysis-details">
           <For each={Object.entries(service().details).filter(([, value]) => value !== null && value !== undefined && value !== '')}>

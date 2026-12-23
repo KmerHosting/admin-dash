@@ -80,7 +80,8 @@ export function CarbonDonutChart(props: ChartProps & { centerLabel?: string; cen
       height: '16rem',
       donut: { center: { label: props.centerLabel ?? 'Total', number: Number(props.centerValue ?? total), ...(formatter && props.centerValue === undefined ? { numberFormatter: formatter } : {}) }, alignment: 'center' },
       pie: { alignment: 'center' },
-      legend: { alignment: 'center', position: 'bottom' },
+      // Addresses such as dash.kmerhosting.com/login stay readable.
+      legend: { alignment: 'center', position: 'bottom', truncation: { type: 'end_line', threshold: 34, numCharacters: 32 } },
       ...(formatter ? { tooltip: { valueFormatter: (value: unknown) => formatter(Number(value)) } } : {}),
     };
   };
