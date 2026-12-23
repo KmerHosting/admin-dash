@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.39.0](https://github.com/KmerHosting/admin-dash/compare/v0.38.0...v0.39.0) (2026-12-23)
+
+
+### Features
+
+* choose the billing period and uses of a promo code ([#55](https://github.com/KmerHosting/admin-dash/issues/55)) ([c7378f3](https://github.com/KmerHosting/admin-dash/commit/c7378f36208889e9c9b39e847fd0ee24268f2889)), closes [#54](https://github.com/KmerHosting/admin-dash/issues/54)
+
 ## [0.38.0](https://github.com/KmerHosting/admin-dash/compare/v0.37.0...v0.38.0) (2026-12-23)
 
 
