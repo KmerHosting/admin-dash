@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.0](https://github.com/KmerHosting/admin-dash/compare/v0.36.1...v0.37.0) (2026-12-23)
+
+
+### Features
+
+* **abuse:** labels for the disk and orphan server alerts ([#49](https://github.com/KmerHosting/admin-dash/issues/49)) ([ba30348](https://github.com/KmerHosting/admin-dash/commit/ba30348e501995aff53594de7171fe78a6535bc2))
+
 ## [0.36.1](https://github.com/KmerHosting/admin-dash/compare/v0.36.0...v0.36.1) (2026-12-23)
 
 
