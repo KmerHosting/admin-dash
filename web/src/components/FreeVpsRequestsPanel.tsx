@@ -5,7 +5,7 @@ import { useCanWrite } from '@/lib/permissions';
 import { useConfirm } from './ConfirmDialog';
 import { StatusDot } from './StatusDot';
 
-// Free VPS requests: the customer shares the offer in three places and uploads a screenshot of each (an administrator deletes them by hand after the review), an administrator reviews it here.
+// Free VPS requests: sharing the offer is optional, with up to three screenshots (an administrator deletes them by hand after the review), an administrator reviews it here.
 // Approving only marks the request; the LXC portal creates the free server afterwards (admin-data-tools function).
 
 function countryName(code?: string | null) {
@@ -14,7 +14,7 @@ function countryName(code?: string | null) {
 }
 
 type FreeVpsRequest = {
-  id: string; user_id: string; host_id: string; distribution: string; hostname: string; share_note: string | null; heard_from?: string | null; screenshot_path?: string | null; screenshot_path_2?: string | null; screenshot_path_3?: string | null; user_country?: string | null;
+  id: string; user_id: string; host_id: string; distribution: string; hostname: string; share_note: string | null; heard_from?: string | null; screenshot_path?: string | null; screenshot_path_2?: string | null; screenshot_path_3?: string | null; share_count?: number | null; user_country?: string | null;
   status: 'pending' | 'approved' | 'rejected' | 'cancelled'; reject_reason: string | null; cancel_reason?: string | null; request_ip: string | null; request_country: string | null;
   provision_error: string | null; created_at: string; reviewed_at: string | null;
   email: string; signupAt: string | null; profileCountry: string | null; lastSignInAt: string | null;
@@ -103,6 +103,9 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
 
   const hasScreenshots = (row: FreeVpsRequest) => Boolean(row.screenshot_path || row.screenshot_path_2 || row.screenshot_path_3);
 
+  // Kept by the server when the screenshots are deleted; counted from the paths until it is there.
+  const shares = (row: FreeVpsRequest) => row.share_count ?? [row.screenshot_path, row.screenshot_path_2, row.screenshot_path_3].filter(Boolean).length;
+
   const deleteScreenshots = async (row: FreeVpsRequest) => {
     const ok = await confirm({
       title: 'Delete the screenshots?',
@@ -127,7 +130,8 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
     <Show when={rows()} fallback={<Loading small withOverlay={false} description="Loading Free VPS requests" />}>
       {(list) => (
         <>
-          <InlineNotification kind="info" lowContrast hideCloseButton title="Check the screenshot before approving" subtitle="The customer must show the $1 VPS link shared in three different places. Approving creates the free server on the chosen host." />
+          <InlineNotification kind="info" lowContrast hideCloseButton title="Sharing is optional" subtitle="Do not reject a request because it has no screenshot. Approving creates the free server on the chosen host." />
+          <Show when={list().length}><p>{list().filter((row) => shares(row) > 0).length} of {list().length} requests in this view shared our link.</p></Show>
           <div class="list-filters">
             <Select id="free-vps-status" size="sm" labelText="Status" value={filter()} options={FILTERS} onChange={(event) => setFilter(event.currentTarget.value)} />
           </div>
@@ -137,7 +141,7 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
                 <TableHead>
                   <TableRow>
                     <TableHeader>Customer</TableHeader><TableHeader>Signed up</TableHeader><TableHeader>Country</TableHeader><TableHeader>IP</TableHeader><TableHeader>Host</TableHeader>
-                    <TableHeader>Requested</TableHeader><TableHeader>Note</TableHeader><TableHeader>Heard about us</TableHeader><TableHeader>Screenshot</TableHeader><TableHeader>Status</TableHeader><TableHeader>Decision</TableHeader>
+                    <TableHeader>Requested</TableHeader><TableHeader>Note</TableHeader><TableHeader>Heard about us</TableHeader><TableHeader>Shares</TableHeader><TableHeader>Status</TableHeader><TableHeader>Decision</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -153,7 +157,9 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
                         <TableCell>{row.share_note || '—'}</TableCell>
                         <TableCell>{row.heard_from || '—'}</TableCell>
                         <TableCell>
-                          <Show when={row.screenshot_path} fallback={<span class="table-secondary">Screenshots deleted</span>}><Button kind="ghost" size="sm" onClick={() => void openProof(row, 1)}>Screenshot 1</Button></Show>
+                          {shares(row) ? `${shares(row)} of 3` : 'Not shared'}
+                          <Show when={shares(row) > 0 && !hasScreenshots(row)}><span class="table-secondary">Screenshots deleted</span></Show>
+                          <Show when={row.screenshot_path}><Button kind="ghost" size="sm" onClick={() => void openProof(row, 1)}>Screenshot 1</Button></Show>
                           <Show when={row.screenshot_path_2}><Button kind="ghost" size="sm" onClick={() => void openProof(row, 2)}>Screenshot 2</Button></Show>
                           <Show when={row.screenshot_path_3}><Button kind="ghost" size="sm" onClick={() => void openProof(row, 3)}>Screenshot 3</Button></Show>
                           <Show when={row.status !== 'pending' && hasScreenshots(row) && canWrite()}><Button kind="danger--ghost" size="sm" disabled={busy()} onClick={() => void deleteScreenshots(row)}>Delete screenshots</Button></Show></TableCell>
