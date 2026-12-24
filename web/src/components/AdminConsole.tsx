@@ -23,6 +23,7 @@ import { AffiliateProgramPanel } from './AffiliateProgramPanel';
 import { ApiKeysPanel, CashbackPanel, DebtsPanel, DonationsPanel, NewsletterPanel } from './DataToolsPanels';
 import { RefundRequestsPanel } from './RefundRequestsPanel';
 import { FreeVpsRequestsPanel } from './FreeVpsRequestsPanel';
+import { FreeVpsWaitlistPanel } from './FreeVpsWaitlistPanel';
 import { LxcHostsPanel } from './LxcHostsPanel';
 import { LxcServersPanel } from './LxcServersPanel';
 import { AbuseAlertsPanel } from './AbuseAlertsPanel';
@@ -406,7 +407,7 @@ export function AdminConsole(props: { session: SessionResponse; onSignOut: () =>
       case 'maintenance': return <MaintenancePanel onNotice={setNotice} onError={setError} />;
       case 'partners': return <PartnersPanel onNotice={setNotice} onError={setError} />;
       case 'affiliates': return <AffiliateProgramPanel onNotice={setNotice} onError={setError} />;
-      case 'freeVps': return <FreeVpsRequestsPanel onNotice={setNotice} onError={setError} />;
+      case 'freeVps': return <><FreeVpsRequestsPanel onNotice={setNotice} onError={setError} /><FreeVpsWaitlistPanel onError={setError} /></>;
       case 'lxcServers': return <LxcServersPanel onNotice={setNotice} onError={setError} onOpenCustomer={openCustomerId} onOpenAlerts={() => navigate('abuseAlerts')} />;
       case 'abuseAlerts': return <AbuseAlertsPanel onNotice={setNotice} onError={setError} onOpenCustomer={openCustomerId} onRead={() => void loadAbuseUnread()} />;
       case 'lxcHosts': return <LxcHostsPanel onNotice={setNotice} onError={setError} />;
