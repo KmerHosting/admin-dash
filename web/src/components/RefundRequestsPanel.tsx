@@ -3,11 +3,17 @@ import { Button, InlineNotification, Loading, Modal, Select, Table, TableBody, T
 import { dataToolsRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
 
-// Refund requests for the 30-day money-back guarantee (dash repo, admin-data-tools function).
-// Approving credits the customer's KmerHosting account balance; it does not cancel the service.
+// Refund requests: 30 days for Shared Hosting, 72 hours for the first paid VPS of an account
+// (admin-data-tools function). Approving credits the customer's KmerHosting account balance and
+// cancels the service: the VPS portal stops a VPS within about 5 minutes. A refunded VPS is never
+// deleted automatically: an administrator deletes it by hand.
 
+type RefundServer = {
+  id: string | null; hostname: string | null; lxdName: string | null; status: string | null; billingStatus: string | null;
+  deleteAt: string | null; trafficGb: number | null; otherPaidUsd: number;
+};
 type RefundRequest = {
-  id: string; reference: string; documentId: string; description: string; amountUsd: number; reason: string;
+  id: string; reference: string; documentId: string; product?: string; server?: RefundServer | null; description: string; amountUsd: number; reason: string;
   status: 'requested' | 'approved' | 'rejected' | 'refunded'; adminNote: string | null; createdAt: string; decidedAt: string | null;
   customerEmail: string | null; customerName: string | null;
 };
@@ -16,6 +22,10 @@ const STATUS_TAG: Record<string, 'blue' | 'green' | 'red' | 'gray'> = { requeste
 const STATUS_LABEL: Record<string, string> = { requested: 'In review', approved: 'Approved', refunded: 'Refunded to credit', rejected: 'Declined' };
 const usd = (value: number) => `$${Number(value || 0).toFixed(2)}`;
 const formatDate = (value: string | null | undefined) => (value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value)) : '—');
+
+const PRODUCT_LABEL: Record<string, string> = { hosting: 'Shared Hosting', lxc: 'VPS Hosting (LXC)' };
+const productLabel = (row: RefundRequest) => PRODUCT_LABEL[row.product || 'hosting'] || row.product || '—';
+const traffic = (server: RefundServer) => (server.trafficGb === null ? 'Not measured yet' : `${server.trafficGb} GB since the payment${server.trafficGb > 100 ? ' (over the 100 GB limit)' : ''}`);
 
 const FILTERS = [
   { value: '', text: 'All' },
@@ -65,7 +75,7 @@ export function RefundRequestsPanel(props: { onNotice: (message: string) => void
     <Show when={rows()} fallback={<Loading small withOverlay={false} description="Loading refund requests" />}>
       {(list) => (
         <>
-          <InlineNotification kind="info" lowContrast hideCloseButton title="Refunds go to account credit only" subtitle="Approving adds the amount to the customer's balance and issues a credit note. Suspend or cancel the hosting service separately." />
+          <InlineNotification kind="info" lowContrast hideCloseButton title="Refunds go to account credit only" subtitle="Approving adds the amount to the customer's balance, issues a credit note and cancels the service. A VPS is stopped within about 5 minutes and is never deleted automatically: an administrator deletes it later." />
           <div class="list-filters">
             <Select id="refund-status" size="sm" labelText="Status" value={filter()} options={FILTERS} onChange={(event) => setFilter(event.currentTarget.value)} />
           </div>
@@ -84,7 +94,7 @@ export function RefundRequestsPanel(props: { onNotice: (message: string) => void
                       <TableRow>
                         <TableCell><strong>{row.reference}</strong></TableCell>
                         <TableCell>{row.customerName || row.customerEmail || '—'}<Show when={row.customerName && row.customerEmail}><span class="table-secondary">{row.customerEmail}</span></Show></TableCell>
-                        <TableCell>{row.description}</TableCell>
+                        <TableCell>{row.description}<span class="table-secondary">{productLabel(row)}</span></TableCell>
                         <TableCell>{usd(row.amountUsd)}</TableCell>
                         <TableCell><Tag type={STATUS_TAG[row.status] || 'gray'} size="sm">{STATUS_LABEL[row.status] || row.status}</Tag></TableCell>
                         <TableCell>{formatDate(row.createdAt)}</TableCell>
@@ -114,7 +124,27 @@ export function RefundRequestsPanel(props: { onNotice: (message: string) => void
                 <>
                   <p><strong>{current().description}</strong> ({usd(current().amountUsd)})</p>
                   <p>{current().customerName || ''} {current().customerEmail || ''}</p>
+                  <p><strong>Product:</strong> {productLabel(current())}</p>
                   <p><strong>Customer reason:</strong> {current().reason}</p>
+                  <Show when={current().product === 'lxc'}>
+                    <Show when={current().server} fallback={<InlineNotification kind="warning" lowContrast hideCloseButton title="Server details are not available" subtitle="Check the server in LXC servers before you decide." />}>
+                      {(server) => (
+                        <>
+                          <p><strong>Server:</strong> {server().hostname || '—'} ({server().lxdName || '—'}), {server().status || 'unknown'}</p>
+                          <p><strong>Server ID:</strong> <code>{server().id || '—'}</code></p>
+                          <p><strong>Traffic:</strong> {traffic(server())}</p>
+                          <Show when={server().otherPaidUsd > 0}><p><strong>Other payments on this server:</strong> {usd(server().otherPaidUsd)} (not part of this refund)</p></Show>
+                          <Show when={current().status === 'refunded'} fallback={<Show when={open()}>
+                            <InlineNotification kind="warning" lowContrast hideCloseButton title="Approving stops this server" subtitle="It stops within about 5 minutes and the customer cannot start it again. It is not deleted: an administrator deletes it with its data later. Decline the request if the terms were abused or the traffic is over 100 GB." />
+                          </Show>}>
+                            <Show when={['running', 'frozen'].includes(server().status || '')} fallback={<p><strong>Deletion:</strong> {server().status === 'deleted' ? 'Deleted' : server().deleteAt ? formatDate(server().deleteAt) : 'Stopped, not deleted. An administrator must delete it by hand.'}</p>}>
+                              <InlineNotification kind="warning" lowContrast hideCloseButton title="This server is still on" subtitle="It stops within about 5 minutes of the approval. If it is still on after that, stop it in LXC servers with the server ID above." />
+                            </Show>
+                          </Show>
+                        </>
+                      )}
+                    </Show>
+                  </Show>
                   <Show when={open()} fallback={<Show when={current().adminNote}><p><strong>Note:</strong> {current().adminNote}</p></Show>}>
                     <TextArea id="refund-note" labelText="Note for the customer (required to decline)" value={note()} onInput={(event) => setNote(event.currentTarget.value)} rows={3} />
                   </Show>

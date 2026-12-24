@@ -59,7 +59,7 @@ const sections = {
   offers: { nav: 'Offers and banners', title: 'Promo codes, offers and banners', description: 'Create promo codes for chosen services and dates, give a plan free to a person by email, follow every use, and set the banner shown on the website, the Dashboard and LXC.', icon: TagIcon },
   customPlans: { nav: 'Custom plans', title: 'Custom plans', description: 'Build an LXC server with its own size, price and features for one customer.', icon: TagIcon },
   referrals: { title: 'Referrals', description: 'Customer referral program: referral links, welcome credits, commission state and referral liability.', icon: ChartBar },
-  refunds: { title: 'Refund requests', description: 'Review 30-day money-back guarantee requests from customers and credit approved refunds to their account balance.', icon: Receipt },
+  refunds: { title: 'Refund requests', description: "Review refund requests (Shared Hosting: 30 days, first paid VPS: 72 hours) and credit approved refunds to the customer's account balance.", icon: Receipt },
   freeVps: { nav: 'Free VPS requests', title: 'Free VPS requests', description: 'Review Free VPS requests, then approve or reject with a reason the customer sees.', icon: Report },
   blockedDomainUsers: { nav: 'Accounts on blocked domains', title: 'Accounts on blocked domains', description: 'Existing accounts whose email domain is now blocked at signup, with their active services, for review.', icon: Locked },
   blockedDomains: { nav: 'Blocked email domains', title: 'Blocked email domains', description: 'Disposable and temporary email domains refused at signup.', icon: Locked },
