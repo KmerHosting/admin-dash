@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.41.0](https://github.com/KmerHosting/admin-dash/compare/v0.40.0...v0.41.0) (2026-12-24)
+
+
+### Features
+
+* show the product and server of refund requests ([#61](https://github.com/KmerHosting/admin-dash/issues/61)) ([dad9d52](https://github.com/KmerHosting/admin-dash/commit/dad9d52bff7121294d975d5ecb9dd01649237172))
+
 ## [0.40.0](https://github.com/KmerHosting/admin-dash/compare/v0.39.0...v0.40.0) (2026-12-24)
 
 
