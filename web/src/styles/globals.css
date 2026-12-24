@@ -29,6 +29,8 @@ code { padding: .125rem .25rem; border-radius: .25rem; background: var(--cds-lay
 .admin-console .section-heading__action { display: flex; flex-wrap: wrap; gap: .5rem; }
 .admin-console .section-heading__action .cds--select { min-width: 9rem; }
 .admin-console .section-heading__action:empty { display: none; }
+.free-vps-waitlist { margin-block-start: 2.5rem; }
+.free-vps-waitlist > h2 { margin-block-end: 1rem; font-size: 1.25rem; font-weight: 400; line-height: 1.4; }
 .list-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-block-end: 1.25rem; }
 .list-filters .cds--search { position: relative; flex: 1 1 18rem; max-width: 32rem; }
 .list-filters .cds--search-magnifier { position: absolute; z-index: 1; inset-block-start: 50%; inset-inline-start: .25rem; transform: translateY(-50%); }
