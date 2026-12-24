@@ -1,6 +1,7 @@
 import { createSignal, For, onMount, Show } from 'solid-js';
 import { Add, Button, Checkbox, Edit, InlineNotification, Loading, Modal, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag, TextInput, Toggle, TrashCan } from '@/carbon';
 import { siteCampaignsRequest } from '@/lib/api';
+import { BANNER_LANGUAGES, CAMPAIGN_TEMPLATES } from '@/lib/campaign-templates';
 import { useCanWrite } from '@/lib/permissions';
 
 // Promotional banners shown at the top of the website, the Dashboard and LXC
@@ -10,9 +11,11 @@ type Campaign = {
   id: string; label: string; purpose: Purpose; percent: number | null; minTopupMicros: number | null;
   maxBonusMicros: number | null; promoCode: string | null; message: { en: string; fr: string };
   actionLabel: { en: string | null; fr: string | null }; actionUrl: string | null; surfaces: Surface[];
+  translations?: Translations;
   startsAt: string; endsAt: string; active: boolean; updatedAt: string;
 };
 type Purpose = 'topup_bonus' | 'promo_code' | 'announcement';
+type Translations = Record<string, { message: string; action?: string }>;
 type Surface = 'dash' | 'website' | 'lxc';
 type CampaignsResponse = { campaigns: Campaign[] };
 
@@ -41,7 +44,7 @@ const micros = (value: string) => value.trim() ? Math.round(Number(value) * 1_00
 
 type Draft = {
   id: string; label: string; purpose: Purpose; percent: string; minTopup: string; maxBonus: string; promoCode: string;
-  messageEn: string; messageFr: string; actionLabelEn: string; actionLabelFr: string; actionUrl: string;
+  messageEn: string; messageFr: string; actionLabelEn: string; actionLabelFr: string; actionUrl: string; translations: Translations;
   surfaces: Surface[]; startsAt: string; endsAt: string; active: boolean;
 };
 
@@ -96,6 +99,24 @@ export function BannersPanel(props: { onNotice: (message: string) => void; onErr
       });
   });
 
+  const applyTemplate = (key: string) => {
+    const template = CAMPAIGN_TEMPLATES.find((item) => item.key === key);
+    const current = draft();
+    if (!template || !current) return;
+    const { en, fr, ...others } = template.texts;
+    setDraft({
+      ...current, purpose: template.purpose, messageEn: en[0], actionLabelEn: en[1], messageFr: fr[0], actionLabelFr: fr[1],
+      translations: Object.fromEntries(Object.entries(others).map(([code, [message, action]]) => [code, { message, action }])),
+    });
+  };
+  const setTranslation = (code: string, change: { message?: string; action?: string }) => {
+    const current = draft();
+    if (!current) return;
+    const previous = current.translations[code] || { message: '' };
+    setDraft({ ...current, translations: { ...current.translations, [code]: { ...previous, ...change } } });
+  };
+  const missing = () => BANNER_LANGUAGES.filter((item) => !draft()?.translations[item.code]?.message.trim());
+
   const newCampaign = () => {
     const start = new Date();
     const end = new Date(start.getTime() + 7 * 86_400_000);
@@ -104,9 +125,10 @@ export function BannersPanel(props: { onNotice: (message: string) => void; onErr
       id: '', label: '', purpose: 'topup_bonus', percent: '20', minTopup: '25', maxBonus: '100', promoCode: '',
       messageEn: '+{percent}% bonus credit on every top-up of {min} or more, until {end}.',
       messageFr: '+{percent} % de crédit offert sur chaque recharge de {min} ou plus, jusqu’au {end}.',
-      actionLabelEn: 'Get the offer', actionLabelFr: 'Profiter de l’offre', actionUrl: '',
+      actionLabelEn: 'Get the offer', actionLabelFr: 'Profiter de l’offre', actionUrl: '', translations: {},
       surfaces: ['dash', 'website', 'lxc'], startsAt: toLocalInput(start.toISOString()), endsAt: toLocalInput(end.toISOString()), active: true,
     });
+    applyTemplate('topup');
   };
   const editCampaign = (campaign: Campaign) => {
     setFormError('');
@@ -114,6 +136,7 @@ export function BannersPanel(props: { onNotice: (message: string) => void; onErr
       id: campaign.id, label: campaign.label, purpose: campaign.purpose, percent: campaign.percent ? String(campaign.percent) : '',
       minTopup: dollars(campaign.minTopupMicros), maxBonus: dollars(campaign.maxBonusMicros), promoCode: campaign.promoCode || '',
       messageEn: campaign.message.en, messageFr: campaign.message.fr, actionLabelEn: campaign.actionLabel.en || '', actionLabelFr: campaign.actionLabel.fr || '',
+      translations: campaign.translations || {},
       actionUrl: campaign.actionUrl || '', surfaces: campaign.surfaces, startsAt: toLocalInput(campaign.startsAt), endsAt: toLocalInput(campaign.endsAt), active: campaign.active,
     });
   };
@@ -130,7 +153,7 @@ export function BannersPanel(props: { onNotice: (message: string) => void; onErr
           id: current.id || undefined, label: current.label, purpose: current.purpose, percent: current.percent ? Number(current.percent) : null,
           minTopupMicros: micros(current.minTopup), maxBonusMicros: micros(current.maxBonus), promoCode: current.promoCode,
           messageEn: current.messageEn, messageFr: current.messageFr, actionLabelEn: current.actionLabelEn, actionLabelFr: current.actionLabelFr,
-          actionUrl: current.actionUrl, surfaces: current.surfaces, startsAt: fromLocalInput(current.startsAt), endsAt: fromLocalInput(current.endsAt), active: current.active,
+          translations: current.translations, actionUrl: current.actionUrl, surfaces: current.surfaces, startsAt: fromLocalInput(current.startsAt), endsAt: fromLocalInput(current.endsAt), active: current.active,
         },
       });
       setCampaigns(response.campaigns);
@@ -223,6 +246,7 @@ export function BannersPanel(props: { onNotice: (message: string) => void; onErr
                   </Show>
                   <TextInput id="banner-starts" labelText="Starts" type="datetime-local" value={current().startsAt} onInput={(event) => setDraft({ ...current(), startsAt: event.currentTarget.value })} />
                   <TextInput id="banner-ends" labelText="Ends" helperText="The banner and the bonus stop at this time." type="datetime-local" value={current().endsAt} onInput={(event) => setDraft({ ...current(), endsAt: event.currentTarget.value })} />
+                  <Select id="banner-template" labelText="Ready message" helperText="Fills the message and the button in every language." value="" options={[{ value: '', text: 'Choose a message' }, ...CAMPAIGN_TEMPLATES.map((item) => ({ value: item.key, text: item.label }))]} onChange={(event) => { applyTemplate(event.currentTarget.value); event.currentTarget.value = ''; }} />
                   <TextInput id="banner-message-en" labelText="Message (English)" helperText="You can use {percent}, {min}, {code} and {end}; they follow the settings above." value={current().messageEn} onInput={(event) => setDraft({ ...current(), messageEn: event.currentTarget.value })} />
                   <TextInput id="banner-message-fr" labelText="Message (French)" value={current().messageFr} onInput={(event) => setDraft({ ...current(), messageFr: event.currentTarget.value })} />
                   <div class="admin-banner-preview">
@@ -232,6 +256,18 @@ export function BannersPanel(props: { onNotice: (message: string) => void; onErr
                   </div>
                   <TextInput id="banner-action-en" labelText="Button text (English)" value={current().actionLabelEn} onInput={(event) => setDraft({ ...current(), actionLabelEn: event.currentTarget.value })} />
                   <TextInput id="banner-action-fr" labelText="Button text (French)" value={current().actionLabelFr} onInput={(event) => setDraft({ ...current(), actionLabelFr: event.currentTarget.value })} />
+                  <details class="admin-banner-languages">
+                    <summary>Other languages: {BANNER_LANGUAGES.length - missing().length} of {BANNER_LANGUAGES.length} written</summary>
+                    <p>If you change the English message, change these too. A language without a message shows the English one.</p>
+                    <For each={BANNER_LANGUAGES}>
+                      {(item) => (
+                        <>
+                          <TextInput id={`banner-message-${item.code}`} labelText={`Message (${item.name})`} value={current().translations[item.code]?.message || ''} onInput={(event) => setTranslation(item.code, { message: event.currentTarget.value })} />
+                          <TextInput id={`banner-action-${item.code}`} labelText={`Button text (${item.name})`} value={current().translations[item.code]?.action || ''} onInput={(event) => setTranslation(item.code, { action: event.currentTarget.value })} />
+                        </>
+                      )}
+                    </For>
+                  </details>
                   <TextInput id="banner-action-url" labelText="Button link (optional)" helperText={current().purpose === 'topup_bonus' ? 'Empty: opens the top-up window.' : current().purpose === 'promo_code' ? 'Empty: opens the Dashboard.' : 'Empty: no button.'} placeholder="https://" value={current().actionUrl} onInput={(event) => setDraft({ ...current(), actionUrl: event.currentTarget.value })} />
                   <fieldset class="admin-offers__products">
                     <legend>Show on</legend>

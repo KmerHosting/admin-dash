@@ -371,3 +371,6 @@ code { padding: .125rem .25rem; border-radius: .25rem; background: var(--cds-lay
 .abuse-detail__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-block-start: .75rem; }
 .abuse-detail__server { display: grid; gap: .25rem; align-content: start; min-inline-size: 16rem; }
 .abuse-detail__section { font-size: 1.125rem; font-weight: 600; margin-block-start: 1.5rem; }
+.admin-banner-languages { display: grid; gap: .75rem; }
+.admin-banner-languages summary { cursor: pointer; font-size: .875rem; }
+.admin-banner-languages p { margin: .5rem 0; font-size: .875rem; color: var(--cds-text-secondary); }
