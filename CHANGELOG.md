@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.40.0](https://github.com/KmerHosting/admin-dash/compare/v0.39.0...v0.40.0) (2026-12-24)
+
+
+### Features
+
+* banner messages in every language, with ready messages ([#58](https://github.com/KmerHosting/admin-dash/issues/58)) ([63676ca](https://github.com/KmerHosting/admin-dash/commit/63676ca0338b96453601200656be366e272c190d)), closes [#57](https://github.com/KmerHosting/admin-dash/issues/57)
+
 ## [0.39.0](https://github.com/KmerHosting/admin-dash/compare/v0.38.0...v0.39.0) (2026-12-23)
 
 
