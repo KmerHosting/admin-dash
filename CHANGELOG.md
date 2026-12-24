@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.42.0](https://github.com/KmerHosting/admin-dash/compare/v0.41.0...v0.42.0) (2026-12-24)
+
+
+### Features
+
+* show the Free VPS waitlist ([#64](https://github.com/KmerHosting/admin-dash/issues/64)) ([70ba4de](https://github.com/KmerHosting/admin-dash/commit/70ba4de6b9a48cecdb8ee02ae0b2670f4299540f))
+
 ## [0.41.0](https://github.com/KmerHosting/admin-dash/compare/v0.40.0...v0.41.0) (2026-12-24)
 
 
