@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.43.0](https://github.com/KmerHosting/admin-dash/compare/v0.42.0...v0.43.0) (2026-12-25)
+
+
+### Features
+
+* failed operations page and bell entry ([#67](https://github.com/KmerHosting/admin-dash/issues/67)) ([f96666c](https://github.com/KmerHosting/admin-dash/commit/f96666c90141d8e8a401751e4562598b52fa7276)), closes [#66](https://github.com/KmerHosting/admin-dash/issues/66)
+
 ## [0.42.0](https://github.com/KmerHosting/admin-dash/compare/v0.41.0...v0.42.0) (2026-12-24)
 
 
