@@ -84,7 +84,130 @@ code { padding: .125rem .25rem; border-radius: .25rem; background: var(--cds-lay
 .admin-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .admin-form-grid--wide { max-height: 54vh; overflow: auto; padding-inline-end: .25rem; }
 .admin-form-span { grid-column: 1 / -1; }
-.cds--modal-container { max-height: min(90vh, 58rem); }
+
+/* ---- Pop-ups: one small card, on every screen ----
+   The same block as the customer dashboard (smooth-ui.scss). The only place that sets the shape of
+   the pop-ups; the search window keeps its own look. A window that must stay wide sets
+   --kh-modal-inline-size on its container. */
+.cds--modal:not(.command-palette) {
+  background-color: rgb(0 0 0 / 0.5);
+
+  .cds--modal-container {
+    --kh-modal-inline-size: 34rem;
+    position: relative;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    inline-size: min(100vw - 2rem, var(--kh-modal-inline-size));
+    block-size: auto;
+    max-block-size: calc(100dvh - 2rem);
+    border: 1px solid var(--cds-border-subtle);
+  }
+  .cds--modal-container--xs { --kh-modal-inline-size: 24rem; }
+  .cds--modal-container--sm { --kh-modal-inline-size: 28rem; }
+  .cds--modal-container--lg {
+    --kh-modal-inline-size: 96vw;
+    @media (min-width: 66rem) { --kh-modal-inline-size: 84vw; }
+    @media (min-width: 82rem) { --kh-modal-inline-size: 72vw; }
+  }
+
+  .cds--modal-header {
+    margin: 0;
+    padding: 1.25rem 1.25rem 0.5rem;
+  }
+  .cds--modal-header__heading {
+    padding-inline-end: 2rem; /* room for the close button */
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .cds--modal-close-button {
+    inset-block-start: 0.75rem;
+    inset-inline-end: 0.75rem;
+  }
+  .cds--modal-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 2rem;
+    min-inline-size: 2rem;
+    block-size: 2rem;
+    min-block-size: 2rem;
+    padding: 0;
+    border-radius: 0.5rem;
+  }
+
+  .cds--modal-content {
+    margin: 0;
+    padding: 0 1.25rem 1.25rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    letter-spacing: 0;
+
+    > p {
+      padding-inline-end: 0;
+      font-size: inherit;
+      line-height: inherit;
+      letter-spacing: inherit;
+    }
+    h3 { font-size: 0.875rem; font-weight: 600; line-height: 1.4; letter-spacing: 0; }
+    .cds--text-area { inline-size: 100%; }
+  }
+
+  .cds--modal-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    block-size: auto;
+    margin: 0;
+    padding: 0.75rem 1.25rem 1.25rem;
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+
+    .cds--btn:not(.cds--btn--icon-only) {
+      flex: none;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      inline-size: auto;
+      min-inline-size: 0;
+      max-inline-size: 100%;
+      block-size: auto;
+      min-block-size: 2.25rem;
+      padding: 0.5rem 1rem;
+      border-radius: 0.625rem;
+      box-shadow: none;
+      font-size: 0.875rem;
+      line-height: 1.25;
+    }
+    .cds--btn__icon {
+      position: static;
+      flex: none;
+      margin: 0;
+      transform: none;
+    }
+
+    /* The choice that changes nothing stays quiet, next to one filled button. */
+    .cds--btn--secondary {
+      border-color: var(--cds-border-subtle);
+      background-color: transparent;
+      color: var(--cds-text-primary);
+
+      &:hover { background-color: var(--cds-layer-hover); }
+      &:active { background-color: var(--cds-layer-active); }
+      &:disabled { color: var(--cds-text-disabled); }
+    }
+  }
+
+  /* Phones: two buttons share the row. */
+  @media (max-width: 41.98rem) {
+    .cds--modal-footer:has(> .cds--btn:nth-child(2):last-child) > .cds--btn { flex: 1 1 auto; }
+  }
+}
 
 /* ---- Services: account analysis under the customer list ---- */
 .admin-analysis { display: grid; gap: 1rem; margin-top: 1.5rem; }

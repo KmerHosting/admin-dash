@@ -261,7 +261,7 @@ export function ReminderModal(props: BaseProps & { user: AdminUser | null; defau
     finally { setBusy(false); }
   };
   return (
-    <Modal open={props.open} size="lg" modalHeading="Send renewal reminder" primaryButtonText={busy() ? 'Sending…' : 'Send reminder'} secondaryButtonText="Cancel" onRequestClose={() => props.onClose()} onRequestSubmit={() => void submit()} primaryButtonDisabled={busy() || !props.user || subject().length < 3 || message().length < 10}>
+    <Modal open={props.open} modalHeading="Send renewal reminder" primaryButtonText={busy() ? 'Sending…' : 'Send reminder'} secondaryButtonText="Cancel" onRequestClose={() => props.onClose()} onRequestSubmit={() => void submit()} primaryButtonDisabled={busy() || !props.user || subject().length < 3 || message().length < 10}>
       <p class="admin-modal-intro">Available variables: <code>{'{{customer_name}}'}</code>, <code>{'{{customer_email}}'}</code>, <code>{'{{service_name}}'}</code>, <code>{'{{renewal_date}}'}</code>, <code>{'{{renewal_price}}'}</code>.</p>
       <div class="admin-form-stack">
         <TextInput id="reminder-subject" labelText="Subject template" value={subject()} onInput={(event) => setSubject(event.currentTarget.value)} />

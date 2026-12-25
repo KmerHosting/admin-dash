@@ -70,7 +70,6 @@ function scrollState(content: () => HTMLElement | undefined) {
 export type ModalProps = {
   open: boolean;
   modalHeading?: JSX.Element;
-  modalLabel?: JSX.Element;
   'aria-label'?: string;
   primaryButtonText?: JSX.Element;
   secondaryButtonText?: JSX.Element;
@@ -97,7 +96,7 @@ export function Modal(props: ModalProps) {
   let primary: HTMLElement | undefined;
   let close: HTMLElement | undefined;
   const { scrollable, tall } = scrollState(() => content);
-  const ariaLabel = () => (typeof props.modalLabel === 'string' && props.modalLabel) || props['aria-label'] || (typeof props.modalHeading === 'string' ? props.modalHeading : undefined);
+  const ariaLabel = () => props['aria-label'] || (typeof props.modalHeading === 'string' ? props.modalHeading : undefined);
 
   modalBehaviour({
     open: () => props.open,
@@ -137,7 +136,6 @@ export function Modal(props: ModalProps) {
       <div ref={container} role="dialog" class={cx('cds--modal-container', props.size && `cds--modal-container--${props.size}`)} aria-label={ariaLabel()} aria-modal="true" tabIndex={-1}>
         <div class="cds--modal-header">
           <Show when={props.passiveModal}>{closeButton()}</Show>
-          <Show when={props.modalLabel}><h2 id={`cds--modal-header__label--${id}`} class="cds--modal-header__label">{props.modalLabel}</h2></Show>
           <h2 id={`cds--modal-header__heading--${id}`} class="cds--modal-header__heading">{props.modalHeading}</h2>
           <Show when={!props.passiveModal}>{closeButton()}</Show>
         </div>
@@ -222,13 +220,12 @@ export function ComposedModal(props: {
   );
 }
 
-/** Header of a `ComposedModal`: label, title and the close button. */
-export function ModalHeader(props: { label?: JSX.Element; title?: JSX.Element; class?: string; children?: JSX.Element }) {
+/** Header of a `ComposedModal`: title and the close button. */
+export function ModalHeader(props: { title?: JSX.Element; class?: string; children?: JSX.Element }) {
   const modal = useContext(ComposedContext);
   const id = uid('id');
   return (
     <div class={cx('cds--modal-header', props.class)}>
-      <Show when={props.label}><h2 id={`cds--modal-header__label--${id}`} class="cds--modal-header__label cds--type-delta">{props.label}</h2></Show>
       <Show when={props.title}><h2 id={`cds--modal-header__heading--${id}`} class="cds--modal-header__heading cds--type-beta">{props.title}</h2></Show>
       {props.children}
       <div class="cds--modal-close-button">

@@ -80,7 +80,6 @@ export function LxcActionDialog(props: {
       open={Boolean(props.target && props.action)}
       danger={props.action ? isDisruptive(props.action) : false}
       modalHeading={props.action && props.target ? `${ACTION_LABEL[props.action]} ${props.target.hostname || props.target.lxdName}?` : ''}
-      modalLabel="LXC server"
       primaryButtonText={busy() ? 'Working…' : props.action ? ACTION_LABEL[props.action] : 'Confirm'}
       primaryButtonDisabled={busy() || (notify() && message().trim().length < 10)}
       secondaryButtonText="Cancel"
@@ -155,7 +154,7 @@ export function LxcTerminalModal(props: { target: LxcTarget | null; onClose: () 
   onCleanup(() => cleanup?.());
 
   return (
-    <Modal open={Boolean(props.target)} passiveModal size="lg" modalLabel="Root terminal" modalHeading={props.target ? props.target.hostname || props.target.lxdName : ''} onRequestClose={() => { cleanup?.(); cleanup = null; props.onClose(); }}>
+    <Modal open={Boolean(props.target)} passiveModal size="lg" modalHeading={props.target ? `Root terminal, ${props.target.hostname || props.target.lxdName}` : ''} onRequestClose={() => { cleanup?.(); cleanup = null; props.onClose(); }}>
       <div class="lxc-tools__status"><StatusDot status={state()} tone={state() === 'connected' ? 'success' : state() === 'error' ? 'error' : state() === 'closed' ? 'neutral' : 'warning'} /><span class="table-secondary">Opened as root. Recorded in the server's history.</span></div>
       <Show when={error()}><InlineNotification kind="error" lowContrast hideCloseButton title={error()} /></Show>
       <div class="lxc-terminal" ref={holder} />
@@ -191,7 +190,7 @@ export function LxcLogsModal(props: { target: LxcTarget | null; onClose: () => v
     return (Array.isArray(h) ? h : h?.events) || [];
   };
   return (
-    <Modal open={Boolean(props.target)} passiveModal size="lg" hasScrollingContent modalLabel="Logs" modalHeading={props.target ? props.target.hostname || props.target.lxdName : ''} onRequestClose={props.onClose}>
+    <Modal open={Boolean(props.target)} passiveModal size="lg" hasScrollingContent modalHeading={props.target ? `Logs, ${props.target.hostname || props.target.lxdName}` : ''} onRequestClose={props.onClose}>
       <Show when={error()}><InlineNotification kind="error" lowContrast hideCloseButton title={error()} /></Show>
       <Show when={logs()} fallback={<Show when={!error()}><Loading small withOverlay={false} description="Loading logs" /></Show>}>
         {(data) => (

@@ -280,7 +280,6 @@ export function AffiliateProgramPanel(props: { onNotice: (message: string) => vo
             <Modal
               open={Boolean(viewing())}
               size="md"
-              modalLabel={viewing()?.reference || ''}
               modalHeading={viewing() ? `Application from ${viewing()!.name}` : ''}
               passiveModal={!canWrite() || viewing()?.status === 'approved'}
               primaryButtonText="Approve"
@@ -294,6 +293,7 @@ export function AffiliateProgramPanel(props: { onNotice: (message: string) => vo
                 {(current) => (
                   <div class="admin-partners__details">
                     <dl>
+                      <div><dt>Reference</dt><dd>{current().reference}</dd></div>
                       <div><dt>Email</dt><dd><a href={`mailto:${current().email}`}>{current().email}</a></dd></div>
                       <div><dt>Country</dt><dd>{current().country || '—'}</dd></div>
                       <div><dt>Website</dt><dd><Show when={current().website} fallback="—">{(website) => <a href={website()} target="_blank" rel="noreferrer">{website()}</a>}</Show></dd></div>
@@ -311,7 +311,6 @@ export function AffiliateProgramPanel(props: { onNotice: (message: string) => vo
             <Modal
               open={Boolean(editing())}
               size="sm"
-              modalLabel="Affiliate account"
               modalHeading={editing() ? `Edit ${editing()!.name}` : ''}
               primaryButtonText={busy().startsWith('aff:') ? 'Saving…' : 'Save'}
               secondaryButtonText="Cancel"
