@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.44.0](https://github.com/KmerHosting/admin-dash/compare/v0.43.0...v0.44.0) (2026-12-25)
+
+
+### Features
+
+* compact pop-ups ([#70](https://github.com/KmerHosting/admin-dash/issues/70)) ([dff2334](https://github.com/KmerHosting/admin-dash/commit/dff2334894d07536de917bf9080e85d7ee3fc857))
+
 ## [0.43.0](https://github.com/KmerHosting/admin-dash/compare/v0.42.0...v0.43.0) (2026-12-25)
 
 
