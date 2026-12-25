@@ -260,7 +260,7 @@ function DecisionDialog(props: { alert: AbuseAlert; status: AbuseStatus | null; 
   };
   const destinationNeeded = () => scope() === 'destination' || scope() === 'container_destination';
   return (
-    <Modal open={Boolean(props.status)} modalLabel="Abuse alert" modalHeading={props.status === 'confirmed' ? 'Confirm abuse' : 'Mark as false positive'}
+    <Modal open={Boolean(props.status)} modalHeading={props.status === 'confirmed' ? 'Confirm abuse' : 'Mark as false positive'}
       primaryButtonText={busy() ? 'Saving…' : 'Save'} secondaryButtonText="Cancel"
       primaryButtonDisabled={busy() || (props.status ? needsNote(props.status) && note().trim().length < 3 : true) || (destinationNeeded() && !destination())}
       onRequestClose={() => { if (!busy()) props.onClose(); }} onRequestSubmit={() => void submit()}>
@@ -296,7 +296,7 @@ function NoticeDialog(props: { alert: AbuseAlert; open: boolean; onClose: () => 
     } catch (error) { props.onError(errorText(error, 'Unable to send the notice.')); } finally { setBusy(false); }
   };
   return (
-    <Modal open={props.open} modalLabel="Customer notice" modalHeading="Send a notice to the customer" primaryButtonText={busy() ? 'Sending…' : 'Send notice'} secondaryButtonText="Cancel"
+    <Modal open={props.open} modalHeading="Send a notice to the customer" primaryButtonText={busy() ? 'Sending…' : 'Send notice'} secondaryButtonText="Cancel"
       primaryButtonDisabled={busy() || message().trim().length < 10} onRequestClose={() => { if (!busy()) props.onClose(); }} onRequestSubmit={() => void submit()}>
       <p class="lxc-tools__text">Shown in the customer's dashboard notifications. No email is sent. The alert's internal details are not included unless you write them.</p>
       <TextInput id="abuse-notice-title" labelText="Title" maxLength={180} value={title()} onInput={(e) => setTitle(e.currentTarget.value)} />

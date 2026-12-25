@@ -193,7 +193,6 @@ export function ResellerOrdersTab(props: { onNotice: (message: string) => void; 
           <Modal
             open={Boolean(activating())}
             size="sm"
-            modalLabel="Activate reseller order"
             modalHeading={activating() ? `Activate ${activating()!.planName || activating()!.planCode}` : ''}
             primaryButtonText={busy().startsWith('activate:') ? 'Activating…' : 'Activate'}
             secondaryButtonText="Cancel"

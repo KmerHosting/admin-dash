@@ -104,7 +104,6 @@ export function AffiliatePayoutsTab(props: {
       <Modal
         open={Boolean(dialog())}
         size="sm"
-        modalLabel={dialog()?.payout.reference || ''}
         modalHeading={dialog() ? (dialog()!.status === 'paid' ? `Record the payment of ${usd(dialog()!.payout.amount_usd_micros)}` : 'Reject this payout request') : ''}
         primaryButtonText={dialog()?.status === 'paid' ? 'Mark as paid' : 'Reject'}
         secondaryButtonText="Cancel"
@@ -114,6 +113,7 @@ export function AffiliatePayoutsTab(props: {
         onRequestSubmit={() => void submit()}
       >
         <div class="admin-partners__form">
+          <p>Request {dialog()?.payout.reference}</p>
           <Show when={dialog()?.status === 'paid'} fallback={<p>The approved commissions are released and can be requested again. No email is sent.</p>}>
             <TextInput id={`${program()}-payout-reference`} labelText="Payment reference" helperText={`Transaction id or transfer reference. The ${noun()} receives it by email.`} value={reference()} maxLength={200} onInput={(event) => setReference(event.currentTarget.value)} />
           </Show>

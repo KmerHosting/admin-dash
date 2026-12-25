@@ -135,11 +135,13 @@ export function DebtsPanel(props: Notify) {
         </Table>
       </TableContainer>
       <Modal open={creating()} modalHeading="Record a debt" primaryButtonText="Save" secondaryButtonText="Cancel" primaryButtonDisabled={saving() || !email() || !(Number(amount()) > 0)} onRequestClose={() => setCreating(false)} onRequestSubmit={() => void create()}>
-        <p>Adds an amount owed to an existing customer. Open debts block renewals until settled or forgiven.</p>
-        <TextInput id="debt-email" labelText="Customer email" value={email()} onInput={(event) => setEmail(event.currentTarget.value)} />
-        <TextInput id="debt-amount" labelText="Amount (USD)" type="number" value={amount()} onInput={(event) => setAmount(event.currentTarget.value)} />
-        <TextInput id="debt-due" labelText="Due date (optional)" type="date" value={dueDate()} onInput={(event) => setDueDate(event.currentTarget.value)} />
-        <TextInput id="debt-note" labelText="Internal note" value={note()} onInput={(event) => setNote(event.currentTarget.value)} />
+        <p class="admin-modal-intro">Adds an amount owed to an existing customer. Open debts block renewals until settled or forgiven.</p>
+        <div class="admin-form-stack">
+          <TextInput id="debt-email" labelText="Customer email" value={email()} onInput={(event) => setEmail(event.currentTarget.value)} />
+          <TextInput id="debt-amount" labelText="Amount (USD)" type="number" value={amount()} onInput={(event) => setAmount(event.currentTarget.value)} />
+          <TextInput id="debt-due" labelText="Due date (optional)" type="date" value={dueDate()} onInput={(event) => setDueDate(event.currentTarget.value)} />
+          <TextInput id="debt-note" labelText="Internal note" value={note()} onInput={(event) => setNote(event.currentTarget.value)} />
+        </div>
       </Modal>
     </div>
   );

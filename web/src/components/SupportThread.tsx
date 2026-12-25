@@ -127,10 +127,7 @@ export function SupportThreadModal(props: {
 
   return (
     <ComposedModal open={Boolean(props.ticketId)} onClose={close} size="lg" passive={false}>
-      <ModalHeader
-        label={thread() ? `${thread()!.ticket.reference} · ${thread()!.ticket.department} · ${props.customer}` : 'Support request'}
-        title={thread()?.ticket.subject || 'Loading…'}
-      />
+      <ModalHeader title={thread()?.ticket.subject || 'Loading…'} />
       <ModalBody class="admin-support-thread">
         <Show when={error()}>
           <InlineNotification kind="error" lowContrast title="Support" subtitle={error()} onClose={() => setError(null)} />
@@ -138,6 +135,7 @@ export function SupportThreadModal(props: {
         <Show when={thread()} fallback={<SkeletonText paragraph lineCount={6} />}>
           {(current) => (
             <>
+              <p class="table-secondary">{current().ticket.reference} · {current().ticket.department} · {props.customer}</p>
               <div class="admin-support-thread__status">
                 <Tag type={supportStatusTag(current().ticket.status)}>{supportStatusLabel(current().ticket.status)}</Tag>
                 <Select

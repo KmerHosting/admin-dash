@@ -434,7 +434,6 @@ export function PartnersPanel(props: { onNotice: (message: string) => void; onEr
             open={Boolean(viewing())}
             size="lg"
             modalHeading={viewing() ? viewing()!.company_name : ''}
-            modalLabel={viewing() ? `Application ${viewing()!.reference}, ${formatDate(viewing()!.created_at, true)}` : ''}
             primaryButtonText={canPrepare(viewing()) ? 'Prepare agreement' : 'Close'}
             secondaryButtonText={canWrite() ? 'Save notes' : undefined}
             onRequestClose={() => setViewing(null)}
@@ -445,6 +444,8 @@ export function PartnersPanel(props: { onNotice: (message: string) => void; onEr
               {(current) => (
                 <div class="admin-partners__details">
                   <dl>
+                    <div><dt>Application</dt><dd>{current().reference}</dd></div>
+                    <div><dt>Received</dt><dd>{formatDate(current().created_at, true)}</dd></div>
                     <div><dt>Contact</dt><dd>{current().first_name} {current().last_name}, {current().job_title}</dd></div>
                     <div><dt>Email</dt><dd><a href={`mailto:${current().email}`}>{current().email}</a><Show when={current().free_email}><Tag size="sm" type="warm-gray">Free email</Tag></Show></dd></div>
                     <div><dt>Phone</dt><dd><a href={`tel:${current().phone.replace(/[^+\d]/g, '')}`}>{current().phone}</a></dd></div>
@@ -504,7 +505,6 @@ export function PartnersPanel(props: { onNotice: (message: string) => void; onEr
           <Modal
             open={Boolean(preparing() && form())}
             size="lg"
-            modalLabel={preparing() ? `${preparing()!.company_name}, ${preparing()!.reference}` : ''}
             modalHeading={draft() ? `Agreement ${draft()!.agreement.reference} is ready` : 'Prepare the partner agreement'}
             primaryButtonText={draft() ? 'Send for signature' : busy() === 'create' ? 'Preparing…' : 'Prepare and preview'}
             secondaryButtonText={draft() ? 'Send later' : 'Cancel'}
