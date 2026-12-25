@@ -27,6 +27,7 @@ import { FreeVpsWaitlistPanel } from './FreeVpsWaitlistPanel';
 import { LxcHostsPanel } from './LxcHostsPanel';
 import { LxcServersPanel } from './LxcServersPanel';
 import { AbuseAlertsPanel } from './AbuseAlertsPanel';
+import { FailedOperationsPanel } from './FailedOperationsPanel';
 import { BlockedDomainsPanel } from './BlockedDomainsPanel';
 import { LoginAttemptsPanel } from './LoginAttemptsPanel';
 import { ClicksPanel } from './ClicksPanel';
@@ -66,6 +67,7 @@ const sections = {
   blockedDomains: { nav: 'Blocked email domains', title: 'Blocked email domains', description: 'Disposable and temporary email domains refused at signup.', icon: Locked },
   lxcServers: { nav: 'LXC servers', title: 'LXC servers', description: 'Every customer LXC server on every host with its owner: start, stop, restart, freeze, open a root terminal and read the logs. Customers are not notified unless you choose to.', icon: Dash },
   abuseAlerts: { nav: 'Abuse alerts', title: 'Abuse alerts', description: 'Suspicious traffic detected on the LXC hosts (spam, scans, brute force, mining, traffic spikes, C2, listed domains). Verify each alert before acting; nothing happens automatically.', icon: Warning },
+  failedOperations: { nav: 'Failed operations', title: 'Failed operations', description: 'Actions, emails and orders that failed again after their automatic retry, for the last 90 days.', icon: Renew },
   lxcHosts: { nav: 'LXC hosts', title: 'LXC hosts', description: 'Servers customers can order LXC VPS on: usage, status, availability, order and default host.', icon: Dash },
   affiliates: { title: 'Affiliates', description: 'Affiliate program for promoters: review applications from kmerhosting.com/affiliates/apply, set commission rates and pay out commissions.', icon: Money },
   support: { title: 'Support requests', description: 'Review support requests submitted from the central customer dash.', icon: Email },
@@ -85,7 +87,7 @@ type Dialog = UserDialog;
 const LIST_LIMIT = 500;
 const limits = [10, 25, 50, 100, 250, 500, 1000];
 const navigationGroups: Array<{ label: string; icon: IconComponent; keys: SectionKey[] }> = [
-  { label: 'Operations', icon: Dash, keys: ['overview', 'siteClicks', 'maintenance'] },
+  { label: 'Operations', icon: Dash, keys: ['overview', 'failedOperations', 'siteClicks', 'maintenance'] },
   { label: 'Customers and services', icon: UserMultiple, keys: ['users', 'services', 'partners', 'freeVps', 'lxcServers', 'lxcHosts', 'blockedDomains', 'blockedDomainUsers'] },
   { label: 'Billing', icon: Wallet, keys: ['payments', 'paymentsHealth', 'debts', 'renewals', 'offers', 'customPlans', 'referrals', 'affiliates', 'donations', 'cashback', 'refunds'] },
   { label: 'Customer operations', icon: Email, keys: ['support', 'events', 'activity', 'newsletter'] },
@@ -93,7 +95,7 @@ const navigationGroups: Array<{ label: string; icon: IconComponent; keys: Sectio
 ];
 const sideNavModeStorageKey = 'kmerhosting_admin_sidenav_mode';
 /** Sections that render one self-loading panel under the section heading. */
-const panelSections: SectionKey[] = ['maintenance', 'debts', 'apiKeys', 'newsletter', 'donations', 'cashback', 'offers', 'customPlans', 'partners', 'affiliates', 'refunds', 'freeVps', 'lxcServers', 'abuseAlerts', 'lxcHosts', 'blockedDomains', 'blockedDomainUsers', 'loginAttempts', 'signupFailures', 'siteClicks', 'audit', 'paymentsHealth'];
+const panelSections: SectionKey[] = ['maintenance', 'debts', 'apiKeys', 'newsletter', 'donations', 'cashback', 'offers', 'customPlans', 'partners', 'affiliates', 'refunds', 'freeVps', 'lxcServers', 'abuseAlerts', 'failedOperations', 'lxcHosts', 'blockedDomains', 'blockedDomainUsers', 'loginAttempts', 'signupFailures', 'siteClicks', 'audit', 'paymentsHealth'];
 const renewalLimits = limits.map((limit) => ({ value: String(limit), text: `Next ${limit}` }));
 const activityLimits = limits.map((limit) => ({ value: String(limit), text: `Show ${limit}` }));
 
@@ -335,9 +337,10 @@ export function AdminConsole(props: { session: SessionResponse; onSignOut: () =>
   const navigate = (key: SectionKey) => { chooseSection(key); window.history.pushState({}, '', `#${key}`); };
   const openCustomer = (user: AdminUser) => { navigate('users'); setSelectedId(user.id); };
   const openCustomerId = (userId: string) => { navigate('users'); setSelectedId(userId); };
-  // Unread abuse alerts for the bell, refreshed every minute (in-app only, never email).
+  // Unread abuse alerts and failed operations for the bell, in one request, refreshed every minute (in-app only, never email).
   const [abuseUnread, setAbuseUnread] = createSignal(0);
-  const loadAbuseUnread = () => dataToolsRequest<{ unread: number }>('admin_abuse_unread').then((r) => setAbuseUnread(r.unread)).catch(() => undefined);
+  const [failuresUnread, setFailuresUnread] = createSignal(0);
+  const loadAbuseUnread = () => dataToolsRequest<{ unread: number; failuresUnread?: number }>('admin_abuse_unread').then((r) => { setAbuseUnread(r.unread); setFailuresUnread(r.failuresUnread || 0); }).catch(() => undefined);
   onMount(() => {
     void loadAbuseUnread();
     const timer = window.setInterval(() => void loadAbuseUnread(), 60_000);
@@ -347,13 +350,15 @@ export function AdminConsole(props: { session: SessionResponse; onSignOut: () =>
   const attention = createMemo<AttentionItem[]>(() => {
     const current = overview();
     const abuse: AttentionItem = { id: 'abuse', title: 'New abuse alerts', detail: 'Suspicious traffic on customer LXC servers, to verify.', count: abuseUnread(), onOpen: () => { setActiveHeaderPanel(null); navigate('abuseAlerts'); } };
+    const failures: AttentionItem = { id: 'failures', title: 'Failed operations', detail: 'They failed again after the automatic retry.', count: failuresUnread(), onOpen: () => { setActiveHeaderPanel(null); navigate('failedOperations'); } };
     return current ? [
+      failures,
       abuse,
       { id: 'support', title: 'Open support requests', detail: 'Requests waiting for an answer or not closed.', count: current.overview.openSupportTickets, onOpen: () => { setActiveHeaderPanel(null); navigate('support'); } },
       { id: 'failed', title: 'Failed top-ups in 30 days', detail: 'Payments that did not complete.', count: current.overview.failedTopups30d, onOpen: () => { setActiveHeaderPanel(null); navigate('paymentsHealth'); } },
       { id: 'warnings', title: 'Warning events in 30 days', detail: 'Customer-facing warnings sent by the products.', count: current.overview.warningEvents30d, onOpen: () => { setActiveHeaderPanel(null); navigate('events'); } },
       { id: 'suspended', title: 'Suspended customers', detail: 'Accounts that cannot use their services.', count: current.overview.suspendedCustomers, onOpen: () => { setActiveHeaderPanel(null); navigate('users'); } },
-    ] : [abuse];
+    ] : [failures, abuse];
   });
   const attentionCount = () => attention().filter((item) => item.count > 0).length;
   const paletteItems = createMemo<PaletteItem[]>(() => [
@@ -409,6 +414,7 @@ export function AdminConsole(props: { session: SessionResponse; onSignOut: () =>
       case 'affiliates': return <AffiliateProgramPanel onNotice={setNotice} onError={setError} />;
       case 'freeVps': return <><FreeVpsRequestsPanel onNotice={setNotice} onError={setError} /><FreeVpsWaitlistPanel onError={setError} /></>;
       case 'lxcServers': return <LxcServersPanel onNotice={setNotice} onError={setError} onOpenCustomer={openCustomerId} onOpenAlerts={() => navigate('abuseAlerts')} />;
+      case 'failedOperations': return <FailedOperationsPanel onError={setError} onRead={() => void loadAbuseUnread()} />;
       case 'abuseAlerts': return <AbuseAlertsPanel onNotice={setNotice} onError={setError} onOpenCustomer={openCustomerId} onRead={() => void loadAbuseUnread()} />;
       case 'lxcHosts': return <LxcHostsPanel onNotice={setNotice} onError={setError} />;
       case 'blockedDomainUsers': return <BlockedDomainUsersPanel onError={setError} />;
