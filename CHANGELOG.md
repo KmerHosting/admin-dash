@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.46.0](https://github.com/KmerHosting/admin-dash/compare/v0.45.0...v0.46.0) (2026-12-26)
+
+
+### Features
+
+* invite people from the Free VPS waitlist and review their screenshots ([#76](https://github.com/KmerHosting/admin-dash/issues/76)) ([314cdcf](https://github.com/KmerHosting/admin-dash/commit/314cdcf9821a4f03f8d8e6b375ebec4d0649e1b2))
+
 ## [0.45.0](https://github.com/KmerHosting/admin-dash/compare/v0.44.0...v0.45.0) (2026-12-26)
 
 
