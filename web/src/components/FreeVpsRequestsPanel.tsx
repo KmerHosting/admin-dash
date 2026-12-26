@@ -1,24 +1,22 @@
-import { createEffect, createSignal, For, on, Show } from 'solid-js';
+import { createEffect, createSignal, For, on, onCleanup, Show } from 'solid-js';
 import { Button, InlineNotification, Loading, Modal, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextArea } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
+import { appName, approvalStopped, LINK_LIFETIME_MS, SCREENSHOT_COUNT, type FreeVpsRequest } from '@/lib/free-vps';
 import { useCanWrite } from '@/lib/permissions';
 import { useConfirm } from './ConfirmDialog';
 import { StatusDot } from './StatusDot';
 
 // Free VPS requests: an administrator reviews them here. The free server only depends on this approval.
 // Approving only marks the request; the LXC portal creates the free server afterwards (admin-data-tools function).
+// The portal checks the domain of the app again at that moment: when it no longer points to the server, the
+// request comes back as pending with the reason. Screenshots are private links that expire after 10 minutes.
+
+const APPROVAL_CHECK_MS = 30_000;
 
 function countryName(code?: string | null) {
   if (!code) return '';
   try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) || code; } catch { return code; }
 }
-
-type FreeVpsRequest = {
-  id: string; user_id: string; host_id: string; distribution: string; hostname: string;
-  status: 'pending' | 'approved' | 'rejected' | 'cancelled'; reject_reason: string | null; cancel_reason?: string | null; request_ip: string | null; request_country: string | null;
-  provision_error: string | null; created_at: string; reviewed_at: string | null;
-  email: string; signupAt: string | null; profileCountry: string | null; lastSignInAt: string | null;
-};
 
 const TONE = { pending: 'warning', approved: 'success', rejected: 'error', cancelled: 'neutral' } as const;
 const FILTERS = [
@@ -38,22 +36,79 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
   const [rejecting, setRejecting] = createSignal<FreeVpsRequest | null>(null);
   const [reason, setReason] = createSignal('');
   const [busy, setBusy] = createSignal(false);
+  const [viewing, setViewing] = createSignal<{ id: string; index: number } | null>(null);
+  const [broken, setBroken] = createSignal<ReadonlySet<string>>(new Set());
+  const [renewing, setRenewing] = createSignal(false);
+  let locked = false;
+  let linksAt = 0;
+  let latest = 0;
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  onCleanup(() => timers.forEach(clearTimeout));
 
   const load = async () => {
+    const turn = ++latest;
     try {
       const result = await dataToolsRequest<{ requests: FreeVpsRequest[] }>('admin_free_vps_requests', filter() ? { status: filter() } : {});
+      if (turn !== latest) return;
+      linksAt = Date.now();
+      setBroken(new Set<string>());
       setRows(result.requests);
     } catch (error) {
+      if (turn !== latest) return;
       props.onError(error instanceof Error ? error.message : 'Unable to load the Free VPS requests.');
-      setRows([]);
+      if (!rows()) setRows([]);
     }
   };
   createEffect(on(filter, () => { void load(); }));
 
-  const approve = async (row: FreeVpsRequest) => {
+  // ---- Screenshots ----
+  const renewLinks = async () => {
+    if (renewing()) return;
+    setRenewing(true);
+    try { await load(); } finally { setRenewing(false); }
+  };
+  const linksOld = () => Date.now() - linksAt > LINK_LIFETIME_MS;
+  const view = (id: string, index: number) => {
+    if (linksOld()) void renewLinks();
+    setViewing({ id, index });
+  };
+  /** An image that does not load: new links when they are old, otherwise the file is not available. */
+  const imageFailed = (url: string) => {
+    if (linksOld()) void renewLinks();
+    else setBroken((before) => new Set(before).add(url));
+  };
+  const viewed = () => rows()?.find((row) => row.id === viewing()?.id);
+  const viewedUrl = () => viewed()?.screenshots?.[viewing()?.index ?? 0];
+
+  /** One decision at a time, also when a button is clicked twice. */
+  const once = async (action: () => Promise<void>) => {
+    if (locked) return;
+    locked = true;
+    try { await action(); } finally { locked = false; }
+  };
+
+  /** The portal creates the VPS a little later: look once whether it stopped. */
+  const checkLater = (row: FreeVpsRequest) => {
+    const timer = setTimeout(async () => {
+      timers.delete(timer);
+      await load();
+      const now = rows()?.find((item) => item.id === row.id);
+      if (now && approvalStopped(now)) props.onError(`${row.email}: ${now.provision_error}`);
+    }, APPROVAL_CHECK_MS);
+    timers.add(timer);
+  };
+
+  const approve = (row: FreeVpsRequest) => once(async () => {
     const ok = await confirm({
       title: 'Approve this Free VPS?',
-      body: <p>{row.email} will get a free server on {row.host_id} ({row.distribution}, {row.hostname}). The account can only have one.</p>,
+      body: (
+        <>
+          <p>{row.email} will get a free server on {row.host_id} ({row.distribution}, {row.hostname}). The account can only have one.</p>
+          <Show when={row.appSlug}><p>App: {appName(row.appSlug!)} on {row.appDomain}. The domain must still point to the server, otherwise the request stays open.</p></Show>
+          <p>The screenshots are deleted after the decision.</p>
+        </>
+      ),
+      warning: !approvalStopped(row) && (row.screenshots?.length || 0) < SCREENSHOT_COUNT ? `This request shows ${row.screenshots?.length || 0} of ${SCREENSHOT_COUNT} screenshots.` : undefined,
       confirmLabel: 'Approve',
     });
     if (!ok) return;
@@ -61,19 +116,20 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
     try {
       await dataToolsRequest('admin_free_vps_approve', { id: row.id });
       props.onNotice(`Free VPS request from ${row.email} approved. The server is created shortly.`);
-      await load();
+      checkLater(row);
     } catch (error) {
       props.onError(error instanceof Error ? error.message : 'Unable to approve this request.');
-    } finally {
-      setBusy(false);
     }
-  };
+    // After an error too: the request may have changed, or show why the approval stopped.
+    await load();
+    setBusy(false);
+  });
 
-  const reject = async () => {
+  const reject = () => once(async () => {
     const row = rejecting();
     if (!row) return;
     if (!reason().trim()) { props.onError('Give a reason: the customer sees it.'); return; }
-    const ok = await confirm({ title: 'Reject this request?', body: <p>{row.email} will be told: {reason().trim()}</p>, confirmLabel: 'Reject', danger: true });
+    const ok = await confirm({ title: 'Reject this request?', body: <><p>{row.email} will be told: {reason().trim()}</p><p>The screenshots are deleted after the decision.</p></>, confirmLabel: 'Reject', danger: true });
     if (!ok) return;
     setBusy(true);
     try {
@@ -87,22 +143,23 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   return (
     <Show when={rows()} fallback={<Loading small withOverlay={false} description="Loading Free VPS requests" />}>
       {(list) => (
         <>
-          <InlineNotification kind="info" lowContrast hideCloseButton title="Approving creates the free server on the chosen host" subtitle="A rejected request shows its reason to the customer, who can send a new one." />
-          <div class="list-filters">
+          <InlineNotification kind="info" lowContrast hideCloseButton title="Approving creates the free server on the chosen host" subtitle="A rejected request shows its reason to the customer, who has 7 days to send a new one. The screenshots are deleted after the decision." />
+          <div class="list-filters lxc-filters">
             <Select id="free-vps-status" size="sm" labelText="Status" value={filter()} options={FILTERS} onChange={(event) => setFilter(event.currentTarget.value)} />
+            <Button kind="tertiary" size="sm" disabled={busy() || renewing()} onClick={() => void renewLinks()}>Refresh</Button>
           </div>
           <Show when={list().length} fallback={<InlineNotification kind="info" lowContrast hideCloseButton title="No Free VPS requests in this view" />}>
             <TableContainer>
               <Table aria-label="Free VPS requests">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Customer</TableHeader><TableHeader>Signed up</TableHeader><TableHeader>Country</TableHeader><TableHeader>IP</TableHeader><TableHeader>Host</TableHeader>
+                    <TableHeader>Customer</TableHeader><TableHeader>Country and IP</TableHeader><TableHeader>Server and app</TableHeader><TableHeader>Screenshots</TableHeader>
                     <TableHeader>Requested</TableHeader><TableHeader>Status</TableHeader><TableHeader>Decision</TableHeader>
                   </TableRow>
                 </TableHead>
@@ -110,17 +167,36 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
                   <For each={list()}>
                     {(row) => (
                       <TableRow>
-                        <TableCell>{row.email || row.user_id}<span class="table-secondary">{row.hostname} · {row.distribution}</span></TableCell>
-                        <TableCell>{formatDate(row.signupAt)}<span class="table-secondary">Last sign-in {formatDate(row.lastSignInAt)}</span></TableCell>
-                        <TableCell>{countryName(row.profileCountry) || countryName(row.request_country) || '—'}</TableCell>
-                        <TableCell>{row.request_ip || '—'}<span class="table-secondary">{row.request_country || ''}</span></TableCell>
-                        <TableCell>{row.host_id}</TableCell>
+                        <TableCell>{row.email || row.user_id}<span class="table-secondary">Signed up {formatDate(row.signupAt)}</span><span class="table-secondary">Last sign-in {formatDate(row.lastSignInAt)}</span></TableCell>
+                        <TableCell>{countryName(row.profileCountry) || countryName(row.request_country) || '—'}<span class="table-secondary">{[row.request_ip, row.request_country].filter(Boolean).join(' · ')}</span></TableCell>
+                        <TableCell>
+                          {row.host_id}<span class="table-secondary">{row.hostname} · {row.distribution}</span>
+                          <span class="table-secondary">{row.appSlug ? `App: ${appName(row.appSlug)}` : 'No app'}</span>
+                          <Show when={row.appDomain}><span class="table-secondary free-vps-domain">{row.appDomain}</span></Show>
+                        </TableCell>
+                        <TableCell>
+                          <Show when={row.screenshots?.length} fallback={approvalStopped(row) ? 'Screenshots already reviewed and deleted' : row.status === 'pending' ? 'None' : '—'}>
+                            <div class="free-vps-shots">
+                              <For each={row.screenshots}>
+                                {(url, index) => (
+                                  <button type="button" class="free-vps-shot" aria-label={`Open screenshot ${index() + 1} of ${row.screenshots!.length} from ${row.email}`} onClick={() => view(row.id, index())}>
+                                    <Show when={!broken().has(url)} fallback={<span>Not available</span>}>
+                                      <img src={url} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onError={() => imageFailed(url)} />
+                                    </Show>
+                                  </button>
+                                )}
+                              </For>
+                            </div>
+                          </Show>
+                        </TableCell>
                         <TableCell>{formatDate(row.created_at)}</TableCell>
                         <TableCell>
                           <StatusDot status={row.status} tone={TONE[row.status]} />
                           <Show when={row.reject_reason}><span class="table-secondary">{row.reject_reason}</span></Show>
                           <Show when={row.status === 'cancelled' && row.cancel_reason}><span class="table-secondary">Why cancelled: {row.cancel_reason}</span></Show>
-                          <Show when={row.provision_error}><span class="table-secondary">{row.provision_error}</span></Show>
+                          <Show when={row.provision_error}>
+                            <span class={approvalStopped(row) ? 'table-secondary free-vps-stopped' : 'table-secondary'}>{row.provision_error}</span>
+                          </Show>
                         </TableCell>
                         <TableCell>
                           <Show when={row.status === 'pending' && canWrite()} fallback={formatDate(row.reviewed_at)}>
@@ -135,6 +211,32 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
               </Table>
             </TableContainer>
           </Show>
+
+          <Modal
+            open={Boolean(viewing())}
+            passiveModal
+            size="lg"
+            modalHeading={viewing() ? `Screenshot ${viewing()!.index + 1} of ${viewed()?.screenshots?.length || SCREENSHOT_COUNT}` : ''}
+            onRequestClose={() => setViewing(null)}
+          >
+            <Show when={viewing()}>
+              {(open) => (
+                <div class="free-vps-viewer">
+                  <div class="lxc-tools__status">
+                    <Button kind="ghost" size="sm" disabled={open().index === 0} onClick={() => view(open().id, open().index - 1)}>Previous</Button>
+                    <Button kind="ghost" size="sm" disabled={open().index + 1 >= (viewed()?.screenshots?.length || 0)} onClick={() => view(open().id, open().index + 1)}>Next</Button>
+                    <span>{viewed()?.email}</span>
+                  </div>
+                  <Show when={!renewing()} fallback={<Loading small withOverlay={false} description="Loading the screenshot" />}>
+                    <Show when={!broken().has(viewedUrl() ?? '') && viewedUrl()} keyed fallback={<><p>This screenshot is not available.</p><Button kind="tertiary" size="sm" onClick={() => void renewLinks()}>Load again</Button></>}>
+                      {/* Keyed: a late error of an expired link must not mark the new link as broken. */}
+                      {(url) => <img src={url} alt={`Screenshot ${open().index + 1}`} referrerpolicy="no-referrer" onError={() => imageFailed(url)} />}
+                    </Show>
+                  </Show>
+                </div>
+              )}
+            </Show>
+          </Modal>
 
           <Modal
             open={Boolean(rejecting())}
