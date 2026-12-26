@@ -1,7 +1,7 @@
 import { createEffect, createSignal, For, on, onCleanup, Show } from 'solid-js';
 import { Button, InlineNotification, Loading, Modal, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextArea } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
-import { appName, approvalStopped, LINK_LIFETIME_MS, SCREENSHOT_COUNT, type FreeVpsRequest } from '@/lib/free-vps';
+import { appName, approvalStopped, LINK_LIFETIME_MS, type FreeVpsRequest } from '@/lib/free-vps';
 import { useCanWrite } from '@/lib/permissions';
 import { useConfirm } from './ConfirmDialog';
 import { StatusDot } from './StatusDot';
@@ -61,7 +61,8 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
   };
   createEffect(on(filter, () => { void load(); }));
 
-  // ---- Screenshots ----
+  // ---- Screenshots ---- (only requests sent before December 27, 2026 have some)
+  const withScreenshots = () => Boolean(rows()?.some((row) => row.screenshots?.length));
   const renewLinks = async () => {
     if (renewing()) return;
     setRenewing(true);
@@ -105,10 +106,9 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
         <>
           <p>{row.email} will get a free server on {row.host_id} ({row.distribution}, {row.hostname}). The account can only have one.</p>
           <Show when={row.appSlug}><p>App: {appName(row.appSlug!)} on {row.appDomain}. The domain must still point to the server, otherwise the request stays open.</p></Show>
-          <p>The screenshots are deleted after the decision.</p>
+          <Show when={row.screenshots?.length}><p>The screenshots are deleted after the decision.</p></Show>
         </>
       ),
-      warning: !approvalStopped(row) && (row.screenshots?.length || 0) < SCREENSHOT_COUNT ? `This request shows ${row.screenshots?.length || 0} of ${SCREENSHOT_COUNT} screenshots.` : undefined,
       confirmLabel: 'Approve',
     });
     if (!ok) return;
@@ -129,7 +129,7 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
     const row = rejecting();
     if (!row) return;
     if (!reason().trim()) { props.onError('Give a reason: the customer sees it.'); return; }
-    const ok = await confirm({ title: 'Reject this request?', body: <><p>{row.email} will be told: {reason().trim()}</p><p>The screenshots are deleted after the decision.</p></>, confirmLabel: 'Reject', danger: true });
+    const ok = await confirm({ title: 'Reject this request?', body: <><p>{row.email} will be told: {reason().trim()}</p><Show when={row.screenshots?.length}><p>The screenshots are deleted after the decision.</p></Show></>, confirmLabel: 'Reject', danger: true });
     if (!ok) return;
     setBusy(true);
     try {
@@ -149,7 +149,7 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
     <Show when={rows()} fallback={<Loading small withOverlay={false} description="Loading Free VPS requests" />}>
       {(list) => (
         <>
-          <InlineNotification kind="info" lowContrast hideCloseButton title="Approving creates the free server on the chosen host" subtitle="A rejected request shows its reason to the customer, who has 7 days to send a new one. The screenshots are deleted after the decision." />
+          <InlineNotification kind="info" lowContrast hideCloseButton title="Approving creates the free server on the chosen host" subtitle="A rejected request shows its reason to the customer, who has 7 days to send a new one." />
           <div class="list-filters lxc-filters">
             <Select id="free-vps-status" size="sm" labelText="Status" value={filter()} options={FILTERS} onChange={(event) => setFilter(event.currentTarget.value)} />
             <Button kind="tertiary" size="sm" disabled={busy() || renewing()} onClick={() => void renewLinks()}>Refresh</Button>
@@ -159,7 +159,7 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
               <Table aria-label="Free VPS requests">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Customer</TableHeader><TableHeader>Country and IP</TableHeader><TableHeader>Server and app</TableHeader><TableHeader>Screenshots</TableHeader>
+                    <TableHeader>Customer</TableHeader><TableHeader>Country and IP</TableHeader><TableHeader>Server and app</TableHeader><Show when={withScreenshots()}><TableHeader>Screenshots</TableHeader></Show>
                     <TableHeader>Requested</TableHeader><TableHeader>Status</TableHeader><TableHeader>Decision</TableHeader>
                   </TableRow>
                 </TableHead>
@@ -174,21 +174,23 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
                           <span class="table-secondary">{row.appSlug ? `App: ${appName(row.appSlug)}` : 'No app'}</span>
                           <Show when={row.appDomain}><span class="table-secondary free-vps-domain">{row.appDomain}</span></Show>
                         </TableCell>
-                        <TableCell>
-                          <Show when={row.screenshots?.length} fallback={approvalStopped(row) ? 'Screenshots already reviewed and deleted' : row.status === 'pending' ? 'None' : '—'}>
-                            <div class="free-vps-shots">
-                              <For each={row.screenshots}>
-                                {(url, index) => (
-                                  <button type="button" class="free-vps-shot" aria-label={`Open screenshot ${index() + 1} of ${row.screenshots!.length} from ${row.email}`} onClick={() => view(row.id, index())}>
-                                    <Show when={!broken().has(url)} fallback={<span>Not available</span>}>
-                                      <img src={url} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onError={() => imageFailed(url)} />
-                                    </Show>
-                                  </button>
-                                )}
-                              </For>
-                            </div>
-                          </Show>
-                        </TableCell>
+                        <Show when={withScreenshots()}>
+                          <TableCell>
+                            <Show when={row.screenshots?.length} fallback="—">
+                              <div class="free-vps-shots">
+                                <For each={row.screenshots}>
+                                  {(url, index) => (
+                                    <button type="button" class="free-vps-shot" aria-label={`Open screenshot ${index() + 1} of ${row.screenshots!.length} from ${row.email}`} onClick={() => view(row.id, index())}>
+                                      <Show when={!broken().has(url)} fallback={<span>Not available</span>}>
+                                        <img src={url} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onError={() => imageFailed(url)} />
+                                      </Show>
+                                    </button>
+                                  )}
+                                </For>
+                              </div>
+                            </Show>
+                          </TableCell>
+                        </Show>
                         <TableCell>{formatDate(row.created_at)}</TableCell>
                         <TableCell>
                           <StatusDot status={row.status} tone={TONE[row.status]} />
@@ -216,7 +218,7 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
             open={Boolean(viewing())}
             passiveModal
             size="lg"
-            modalHeading={viewing() ? `Screenshot ${viewing()!.index + 1} of ${viewed()?.screenshots?.length || SCREENSHOT_COUNT}` : ''}
+            modalHeading={viewing() ? `Screenshot ${viewing()!.index + 1} of ${viewed()?.screenshots?.length || 1}` : ''}
             onRequestClose={() => setViewing(null)}
           >
             <Show when={viewing()}>
