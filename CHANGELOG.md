@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.45.0](https://github.com/KmerHosting/admin-dash/compare/v0.44.0...v0.45.0) (2026-12-26)
+
+
+### Features
+
+* abuse reports inbox ([#73](https://github.com/KmerHosting/admin-dash/issues/73)) ([3de8eaa](https://github.com/KmerHosting/admin-dash/commit/3de8eaaef971e09e558d3a4bcca33562d8ea81c7))
+
 ## [0.44.0](https://github.com/KmerHosting/admin-dash/compare/v0.43.0...v0.44.0) (2026-12-25)
 
 
