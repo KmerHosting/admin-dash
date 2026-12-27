@@ -42,6 +42,7 @@ const AbuseReportsPanel = lazy(() => import('./AbuseReportsPanel').then((module)
 const FailedOperationsPanel = lazy(() => import('./FailedOperationsPanel').then((module) => ({ default: module.FailedOperationsPanel })));
 const BlockedDomainsPanel = lazy(() => import('./BlockedDomainsPanel').then((module) => ({ default: module.BlockedDomainsPanel })));
 const LoginAttemptsPanel = lazy(() => import('./LoginAttemptsPanel').then((module) => ({ default: module.LoginAttemptsPanel })));
+const ConversionPanel = lazy(() => import('./ConversionPanel').then((module) => ({ default: module.ConversionPanel })));
 const ClicksPanel = lazy(() => import('./ClicksPanel').then((module) => ({ default: module.ClicksPanel })));
 const SignupFailuresPanel = lazy(() => import('./SignupFailuresPanel').then((module) => ({ default: module.SignupFailuresPanel })));
 const BlockedDomainUsersPanel = lazy(() => import('./BlockedDomainUsersPanel').then((module) => ({ default: module.BlockedDomainUsersPanel })));
@@ -88,6 +89,7 @@ const sections = {
   security: { title: 'Active sessions', description: 'Inspect and revoke active customer Supabase Auth sessions.', icon: Locked },
   loginAttempts: { nav: 'Login attempts', title: 'Login attempts', description: 'Every sign-in attempt on the servers (SSH, mail, databases, LXC panel) and on the Dashboard and Admin Console, by country, hour, service, host, IP and username.', icon: Security },
   signupFailures: { nav: 'Failed sign-ups', title: 'Failed sign-ups', description: 'Email addresses whose sign-up failed: refused by the signup guard (blocked domain, invalid) or stopped by an error (rate limit, captcha), by reason, domain and country.', icon: Security },
+  conversion: { title: 'Conversion', description: 'How many people who sign up become paying customers: Chinese users, or any language or country, against all others.', icon: ChartBar },
   siteClicks: { nav: 'Website clicks', title: 'Website clicks', description: 'Where the visits of kmerhosting.com, the blog, the documentation, the Dashboard and the LXC portal come from, and what visitors click. Known robots are left out.', icon: ChartBar },
   audit: { title: 'Audit log', description: 'Who did what: administrative and security actions recorded by the platform.', icon: Report },
   oauth: { title: 'MCP connections', description: 'Review and revoke user-authorized ChatGPT, Claude and Gemini connections.', icon: Plug },
@@ -99,7 +101,7 @@ type Dialog = UserDialog;
 const LIST_LIMIT = 500;
 const limits = [10, 25, 50, 100, 250, 500, 1000];
 const navigationGroups: Array<{ label: string; icon: IconComponent; keys: SectionKey[] }> = [
-  { label: 'Operations', icon: Dash, keys: ['overview', 'failedOperations', 'siteClicks', 'maintenance'] },
+  { label: 'Operations', icon: Dash, keys: ['overview', 'failedOperations', 'siteClicks', 'conversion', 'maintenance'] },
   { label: 'Customers and services', icon: UserMultiple, keys: ['users', 'services', 'partners', 'freeVps', 'lxcServers', 'lxcHosts', 'blockedDomains', 'blockedDomainUsers'] },
   { label: 'Billing', icon: Wallet, keys: ['payments', 'paymentsHealth', 'debts', 'renewals', 'offers', 'customPlans', 'referrals', 'affiliates', 'donations', 'cashback', 'refunds'] },
   { label: 'Customer operations', icon: Email, keys: ['support', 'events', 'activity', 'newsletter'] },
@@ -107,7 +109,7 @@ const navigationGroups: Array<{ label: string; icon: IconComponent; keys: Sectio
 ];
 const sideNavModeStorageKey = 'kmerhosting_admin_sidenav_mode';
 /** Sections that render one self-loading panel under the section heading. */
-const panelSections: SectionKey[] = ['maintenance', 'debts', 'apiKeys', 'newsletter', 'donations', 'cashback', 'offers', 'customPlans', 'partners', 'affiliates', 'refunds', 'freeVps', 'lxcServers', 'abuseReports', 'abuseAlerts', 'failedOperations', 'lxcHosts', 'blockedDomains', 'blockedDomainUsers', 'loginAttempts', 'signupFailures', 'siteClicks', 'audit', 'paymentsHealth'];
+const panelSections: SectionKey[] = ['maintenance', 'debts', 'apiKeys', 'newsletter', 'donations', 'cashback', 'offers', 'customPlans', 'partners', 'affiliates', 'refunds', 'freeVps', 'lxcServers', 'abuseReports', 'abuseAlerts', 'failedOperations', 'lxcHosts', 'blockedDomains', 'blockedDomainUsers', 'loginAttempts', 'signupFailures', 'siteClicks', 'conversion', 'audit', 'paymentsHealth'];
 const renewalLimits = limits.map((limit) => ({ value: String(limit), text: `Next ${limit}` }));
 const activityLimits = limits.map((limit) => ({ value: String(limit), text: `Show ${limit}` }));
 
@@ -462,6 +464,7 @@ export function AdminConsole(props: { session: SessionResponse; onSignOut: () =>
       case 'blockedDomains': return <BlockedDomainsPanel onNotice={setNotice} onError={setError} />;
       case 'loginAttempts': return <LoginAttemptsPanel onError={setError} />;
       case 'signupFailures': return <SignupFailuresPanel onError={setError} />;
+      case 'conversion': return <ConversionPanel onError={setError} />;
       case 'siteClicks': return <ClicksPanel onError={setError} />;
       case 'refunds': return <RefundRequestsPanel onNotice={setNotice} onError={setError} />;
       case 'customPlans': return <CustomPlansPanel onNotice={setNotice} onError={setError} />;
