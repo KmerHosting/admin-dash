@@ -27,7 +27,6 @@ export type FreeVpsRequest = {
   screenshots?: string[]; appSlug?: string | null; appDomain?: string | null;
 };
 
-export const SCREENSHOT_COUNT = 5;
 /** Links expire after 10 minutes: load new ones a little before. */
 export const LINK_LIFETIME_MS = 9 * 60_000;
 export const INVITE_GROUP = 50;
