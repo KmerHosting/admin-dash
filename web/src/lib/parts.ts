@@ -56,7 +56,7 @@ const READS = new Set([
   'dashboard-site-campaigns:list', 'dashboard-lxc-offers:list',
   'admin_debts', 'admin_api_keys', 'admin_newsletter', 'admin_donations', 'admin_cashback', 'admin_refunds', 'admin_ops_failures', 'admin_site_clicks', 'admin_conversion', 'admin_site_clicks_latest',
   'admin_free_vps_requests', 'admin_free_vps_waitlist', 'admin_lxc_servers', 'admin_lxc_hosts', 'admin_blocked_domains',
-  'admin_abuse_alerts', 'admin_abuse_reports', 'admin_abuse_unread',
+  'admin_abuse_alerts', 'admin_abuse_reports', 'admin_abuse_unread', 'admin_linked_accounts', 'admin_waitlist_removals',
 ]);
 /** Requests that neither change what the lists show nor are worth keeping. */
 const NEUTRAL = new Set([

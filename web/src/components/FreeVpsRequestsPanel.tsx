@@ -2,6 +2,7 @@ import { createEffect, createSignal, For, on, onCleanup, Show } from 'solid-js';
 import { Button, InlineNotification, Loading, Modal, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextArea } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
 import { appName, approvalStopped, LINK_LIFETIME_MS, type FreeVpsRequest } from '@/lib/free-vps';
+import { KIND_LABELS } from '@/lib/linked-accounts';
 import { useCanWrite } from '@/lib/permissions';
 import { useConfirm } from './ConfirmDialog';
 import { StatusDot } from './StatusDot';
@@ -173,7 +174,7 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
                   <For each={list()}>
                     {(row) => (
                       <TableRow>
-                        <TableCell>{row.email || row.user_id}<span class="table-secondary">Signed up {formatDate(row.signupAt)}</span><span class="table-secondary">Last sign-in {formatDate(row.lastSignInAt)}</span></TableCell>
+                        <TableCell>{row.email || row.user_id}<span class="table-secondary">Signed up {formatDate(row.signupAt)}</span><span class="table-secondary">Last sign-in {formatDate(row.lastSignInAt)}</span><Show when={row.linkedToSuspended}>{(link) => <span class="linked-flag"><StatusDot status="Linked to a suspended account" tone="error" /><span class="table-secondary">{link().email}: {link().kinds.map((kind) => KIND_LABELS[kind] ?? kind).join(', ')}</span></span>}</Show></TableCell>
                         <TableCell>{countryName(row.profileCountry) || countryName(row.request_country) || '—'}<span class="table-secondary">{[row.request_ip, row.request_country].filter(Boolean).join(' · ')}</span></TableCell>
                         <TableCell>
                           {row.host_id}<span class="table-secondary">{row.hostname} · {row.distribution}</span>

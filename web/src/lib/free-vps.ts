@@ -4,10 +4,13 @@ import { dataToolsRequest } from './api';
 // Free VPS invitations and requests (admin-data-tools admin_free_vps_* actions): types, rules and
 // the sending of invitations in groups. The server checks every rule again.
 
+import type { SuspendedLink } from './linked-accounts';
+
 export type WaitlistState = 'waiting' | 'invited' | 'expired' | 'requested' | 'has_vps';
 export type WaitlistEntry = {
   id: string; email: string; locale: string; notified_at: string | null; created_at: string; signupAt: string | null; country: string | null;
   invited_at: string | null; invite_expires_at: string | null; invite_email_status: 'sent' | 'failed' | null; state: WaitlistState;
+  linkedToSuspended?: SuspendedLink | null;
 };
 export type HostLevel = 'ok' | 'busy' | 'full';
 export type HostLoad = {
@@ -23,6 +26,7 @@ export type FreeVpsRequest = {
   status: 'pending' | 'approved' | 'rejected' | 'cancelled'; reject_reason: string | null; cancel_reason?: string | null; request_ip: string | null; request_country: string | null;
   provision_error: string | null; created_at: string; reviewed_at: string | null;
   email: string; signupAt: string | null; profileCountry: string | null; lastSignInAt: string | null;
+  linkedToSuspended?: SuspendedLink | null;
   /** Private links, valid for 10 minutes. */
   screenshots?: string[]; appSlug?: string | null; appDomain?: string | null;
 };
