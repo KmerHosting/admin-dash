@@ -1,9 +1,12 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, type JSX } from 'solid-js';
-import { Add, Button, Download, InlineNotification, Loading, Modal, Renew, Select, TabPanel, Tabs, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag, TextInput } from '@/carbon';
+import { Add, Button, Download, InlineNotification, Modal, Select, TabPanel, Tabs, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextInput } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
 import { downloadCsv } from '@/lib/csv';
 import { useConfirm } from './ConfirmDialog';
+import { TableSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
+import { State } from './StatusDot';
 
 // Admin tools backed by the admin-data-tools function (dash repo): debts, customer API keys,
 // newsletter subscribers, donations and spending cashback.
@@ -43,7 +46,7 @@ function Toolbar(props: { children: JSX.Element }) {
 }
 
 function Busy(props: { loading: boolean }) {
-  return <Show when={props.loading}><Loading small withOverlay={false} description="Loading" /></Show>;
+  return <Show when={props.loading}><TableSkeleton columns={6} /></Show>;
 }
 
 const options = (values: string[], text: (value: string) => string = label) => values.map((value) => ({ value, text: text(value) }));
@@ -106,10 +109,10 @@ export function DebtsPanel(props: Notify) {
         <Select id="debt-status" size="sm" labelText="Status" value={status()} options={DEBT_STATUSES} onChange={(event) => setStatus(event.currentTarget.value)} />
         <TextInput id="debt-search" size="sm" labelText="Customer email" value={query()} onInput={(event) => setQuery(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter') setApplied(query()); }} />
         <Button size="sm" kind="secondary" onClick={() => setApplied(query())}>Search</Button>
-        <Button size="sm" kind="ghost" renderIcon={Renew} onClick={() => void tool.reload()}>Refresh</Button>
+        <Refresh part="admin_debts" label="debts" onRefresh={tool.reload} />
         <Button size="sm" kind="ghost" renderIcon={Download} disabled={!debts().length} onClick={() => downloadCsv('debts', ['Customer', 'Balance USD', 'Status', 'Due', 'Source', 'Updated'], debts().map((d) => [d.email, Number(d.balance_usd_micros) / 1_000_000, d.status, d.due_date, d.source_system, d.updated_at]))}>Export CSV</Button>
         <Show when={canWrite()}><Button size="sm" renderIcon={Add} onClick={() => setCreating(true)}>Record a debt</Button></Show>
-        <Busy loading={tool.loading()} />
+        <Busy loading={tool.loading() && !tool.data()} />
       </Toolbar>
       <p>Open balance shown: <strong>{usd(tool.data()?.totals.openMicros)}</strong> across {debts().filter((d) => d.status === 'open').length} open debts.</p>
       <TableContainer class="admin-table-container">
@@ -121,7 +124,7 @@ export function DebtsPanel(props: Notify) {
                 <TableRow>
                   <TableCell>{debt.email || debt.user_id}</TableCell>
                   <TableCell>{usd(debt.balance_usd_micros)}</TableCell>
-                  <TableCell><Tag type={TAG[debt.status] || 'gray'}>{label(debt.status)}</Tag></TableCell>
+                  <TableCell><State type={TAG[debt.status] || 'gray'}>{label(debt.status)}</State></TableCell>
                   <TableCell>{day(debt.due_date)}</TableCell>
                   <TableCell>{debt.source_system === 'admin_manual' ? 'Manual' : 'Legacy import'}</TableCell>
                   <TableCell>
@@ -155,9 +158,9 @@ const KEY_FILTERS = [{ value: 'active', text: 'Active keys' }, { value: 'all', t
 
 function KeyStatus(props: { apiKey: ApiKey }) {
   return (
-    <Show when={!props.apiKey.revoked_at} fallback={<Tag type="gray">Revoked</Tag>}>
-      <Show when={!(props.apiKey.expires_at && new Date(props.apiKey.expires_at) < new Date())} fallback={<Tag type="magenta">Expired</Tag>}>
-        <Tag type="green">Active</Tag>
+    <Show when={!props.apiKey.revoked_at} fallback={<State type="gray">Revoked</State>}>
+      <Show when={!(props.apiKey.expires_at && new Date(props.apiKey.expires_at) < new Date())} fallback={<State type="magenta">Expired</State>}>
+        <State type="green">Active</State>
       </Show>
     </Show>
   );
@@ -194,8 +197,8 @@ export function ApiKeysPanel(props: Notify) {
         <TextInput id="key-search" size="sm" labelText="Customer email" value={query()} onInput={(event) => setQuery(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter') setApplied(query()); }} />
         <Select id="key-filter" size="sm" labelText="Show" value={activeOnly() ? 'active' : 'all'} options={KEY_FILTERS} onChange={(event) => setActiveOnly(event.currentTarget.value === 'active')} />
         <Button size="sm" kind="secondary" onClick={() => setApplied(query())}>Search</Button>
-        <Button size="sm" kind="ghost" renderIcon={Renew} onClick={() => void tool.reload()}>Refresh</Button>
-        <Busy loading={tool.loading()} />
+        <Refresh part="admin_api_keys" label="API keys" onRefresh={tool.reload} />
+        <Busy loading={tool.loading() && !tool.data()} />
       </Toolbar>
       <TableContainer class="admin-table-container">
         <Table size="lg" aria-label="Customer API keys">
@@ -257,9 +260,10 @@ export function NewsletterPanel(props: Notify) {
       <Toolbar>
         <Select id="news-status" size="sm" labelText="Status" value={status()} options={NEWSLETTER_STATUSES} onChange={(event) => setStatus(event.currentTarget.value)} />
         <TextInput id="news-search" size="sm" labelText="Email contains" value={query()} onInput={(event) => setQuery(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter') setApplied(query()); }} />
+        <Refresh part="admin_newsletter" label="newsletter subscribers" onRefresh={tool.reload} />
         <Button size="sm" kind="secondary" onClick={() => setApplied(query())}>Search</Button>
         <Button size="sm" kind="ghost" renderIcon={Download} disabled={!rows().length} onClick={() => downloadCsv('newsletter-subscribers', ['Email', 'Status', 'Source', 'Subscribed', 'Unsubscribed'], rows().map((r) => [r.email, r.status, r.source, r.subscribed_at, r.unsubscribed_at]))}>Export CSV</Button>
-        <Busy loading={tool.loading()} />
+        <Busy loading={tool.loading() && !tool.data()} />
       </Toolbar>
       <p>{tool.data()?.total ?? 0} subscribers match.</p>
       <TableContainer class="admin-table-container">
@@ -270,7 +274,7 @@ export function NewsletterPanel(props: Notify) {
               {(row) => (
                 <TableRow>
                   <TableCell>{row.email}</TableCell>
-                  <TableCell><Tag type={TAG[row.status] || 'gray'}>{label(row.status)}</Tag></TableCell>
+                  <TableCell><State type={TAG[row.status] || 'gray'}>{label(row.status)}</State></TableCell>
                   <TableCell>{row.source}</TableCell>
                   <TableCell>{day(row.subscribed_at)}</TableCell>
                   <TableCell><Show when={canWrite() && row.status === 'active'}><Button size="sm" kind="danger--ghost" onClick={() => void unsubscribe(row)}>Unsubscribe</Button></Show></TableCell>
@@ -299,9 +303,9 @@ export function DonationsPanel(props: Pick<Notify, 'onError'>) {
     <div>
       <Toolbar>
         <Select id="don-status" size="sm" labelText="Status" value={status()} options={DONATION_STATUSES} onChange={(event) => setStatus(event.currentTarget.value)} />
-        <Button size="sm" kind="ghost" renderIcon={Renew} onClick={() => void tool.reload()}>Refresh</Button>
+        <Refresh part="admin_donations" label="donations" onRefresh={tool.reload} />
         <Button size="sm" kind="ghost" renderIcon={Download} disabled={!rows().length} onClick={() => downloadCsv('donations', ['Reference', 'Gateway', 'Amount USD', 'Status', 'Created', 'Failure'], rows().map((r) => [r.reference, r.gateway, Number(r.amount_usd_micros) / 1_000_000, r.status, r.created_at, r.failure_reason]))}>Export CSV</Button>
-        <Busy loading={tool.loading()} />
+        <Busy loading={tool.loading() && !tool.data()} />
       </Toolbar>
       <p>Completed: <strong>{usd(tool.data()?.totals.completedUsdMicros)}</strong> from {tool.data()?.totals.completedCount ?? 0} donations (latest 2000 rows).</p>
       <TableContainer class="admin-table-container">
@@ -315,7 +319,7 @@ export function DonationsPanel(props: Pick<Notify, 'onError'>) {
                   <TableCell>{row.reference}</TableCell>
                   <TableCell>{label(row.gateway)}</TableCell>
                   <TableCell>{usd(row.amount_usd_micros)}</TableCell>
-                  <TableCell><Tag type={TAG[row.status] || 'gray'}>{label(row.status)}</Tag><Show when={row.failure_reason}><br /><small>{row.failure_reason}</small></Show></TableCell>
+                  <TableCell><State type={TAG[row.status] || 'gray'}>{label(row.status)}</State><Show when={row.failure_reason}><br /><small>{row.failure_reason}</small></Show></TableCell>
                 </TableRow>
               )}
             </For>
@@ -341,9 +345,9 @@ export function CashbackPanel(props: Pick<Notify, 'onError'>) {
   return (
     <div>
       <Toolbar>
-        <Button size="sm" kind="ghost" renderIcon={Renew} onClick={() => void tool.reload()}>Refresh</Button>
+        <Refresh part="admin_cashback" label="cashback" onRefresh={tool.reload} />
         <Button size="sm" kind="ghost" renderIcon={Download} disabled={!data()?.awards.length} onClick={() => downloadCsv('cashback-awards', ['Customer', 'Spent USD', 'Cashback USD', 'Awarded'], (data()?.awards || []).map((a) => [a.email, Number(a.spent_micros) / 1_000_000, Number(a.cashback_micros) / 1_000_000, a.awarded_at]))}>Export awards CSV</Button>
-        <Busy loading={tool.loading()} />
+        <Busy loading={tool.loading() && !tool.data()} />
       </Toolbar>
       <p>
         Paid so far: <strong>{usd(data()?.totals.awardedMicros)}</strong> in {data()?.totals.awardCount ?? 0} awards. Cashback due on cycles already above {usd(data()?.thresholdMicros)}: <strong>{usd(data()?.totals.pendingLiabilityMicros)}</strong>. Cycles in progress: {data()?.totals.activeCycles ?? 0}.

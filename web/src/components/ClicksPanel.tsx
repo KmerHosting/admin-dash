@@ -1,10 +1,12 @@
 import { createSignal, For, onMount, Show } from 'solid-js';
-import { Button, Column, Renew, Grid, Layer, Loading, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextInput, Tile } from '@/carbon';
+import { Button, Column, Grid, Layer, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextInput, Tile } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
 import { CarbonDonutChart, CarbonLineChart } from './CarbonDataVisualization';
 import { SectionHeading } from './AdminShell';
 import { countryName } from './LoginAttemptsPanel';
+import { TableSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
 
 // Website clicks: the first page of each visit and every link click on kmerhosting.com, stored by
 // the site-clicks-ingest function (kmerhosting-supabase). IP addresses are kept 90 days.
@@ -96,10 +98,11 @@ export function ClicksPanel(props: { onError: (message: string) => void }) {
         <TextInput id="clicks-page" size="sm" labelText="Page" placeholder="/pricing" value={page()} onInput={(event) => setPage(event.currentTarget.value)} />
         <TextInput id="clicks-country" size="sm" labelText="Country (ISO code)" placeholder="CM" maxLength={2} value={country()} onInput={(event) => setCountry(event.currentTarget.value)} />
         <TextInput id="clicks-ip" size="sm" labelText="IP address" placeholder="192.0.2.1" value={ip()} onInput={(event) => setIp(event.currentTarget.value)} />
-        <Button type="submit" size="sm" renderIcon={Renew} disabled={loading()}>Apply</Button>
+        <Button type="submit" size="sm" disabled={loading()}>Apply</Button>
+        <Refresh part="admin_site_clicks" label="website clicks" onRefresh={load} />
         <Button kind="tertiary" size="sm" disabled={exporting() || !summary()?.recent.length} onClick={() => void exportCsv()}>{exporting() ? 'Exporting...' : 'Export CSV'}</Button>
       </form>
-      <Show when={summary()} fallback={<Loading small withOverlay={false} description="Loading website clicks" />}>
+      <Show when={summary()} fallback={<TableSkeleton columns={5} label="Loading website clicks" />}>
         {(data) => (
           <Grid class="home admin-overview">
             <For each={[

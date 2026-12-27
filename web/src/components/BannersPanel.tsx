@@ -1,8 +1,11 @@
 import { createSignal, For, onMount, Show } from 'solid-js';
-import { Add, Button, Checkbox, Edit, InlineNotification, Loading, Modal, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag, TextInput, Toggle, TrashCan } from '@/carbon';
+import { Add, Button, Checkbox, Edit, InlineNotification, Modal, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextInput, Toggle, TrashCan } from '@/carbon';
 import { siteCampaignsRequest } from '@/lib/api';
 import { BANNER_LANGUAGES, CAMPAIGN_TEMPLATES } from '@/lib/campaign-templates';
 import { useCanWrite } from '@/lib/permissions';
+import { TableSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
+import { State } from './StatusDot';
 
 // Promotional banners shown at the top of the website, the Dashboard and LXC
 // (dash repo: site_campaigns table and the dashboard-site-campaigns function).
@@ -70,10 +73,10 @@ function preview(draft: Draft, french: boolean) {
 function CampaignStatus(props: { campaign: Campaign }) {
   const now = Date.now();
   return (
-    <Show when={props.campaign.active} fallback={<Tag type="gray">Off</Tag>}>
-      <Show when={!(now < Date.parse(props.campaign.startsAt))} fallback={<Tag type="blue">Scheduled</Tag>}>
-        <Show when={!(now >= Date.parse(props.campaign.endsAt))} fallback={<Tag type="warm-gray">Ended</Tag>}>
-          <Tag type="green">Showing</Tag>
+    <Show when={props.campaign.active} fallback={<State type="gray">Off</State>}>
+      <Show when={!(now < Date.parse(props.campaign.startsAt))} fallback={<State type="blue">Scheduled</State>}>
+        <Show when={!(now >= Date.parse(props.campaign.endsAt))} fallback={<State type="warm-gray">Ended</State>}>
+          <State type="green">Showing</State>
         </Show>
       </Show>
     </Show>
@@ -90,14 +93,13 @@ export function BannersPanel(props: { onNotice: (message: string) => void; onErr
   const [deleting, setDeleting] = createSignal<Campaign | null>(null);
   const [formError, setFormError] = createSignal('');
 
-  onMount(() => {
-    siteCampaignsRequest<CampaignsResponse>({ action: 'list' })
-      .then((response) => setCampaigns(response.campaigns))
-      .catch((error) => {
-        setCampaigns([]);
-        props.onError(error instanceof Error ? error.message : 'Unable to load the banners.');
-      });
-  });
+  const load = () => siteCampaignsRequest<CampaignsResponse>({ action: 'list' })
+    .then((response) => setCampaigns(response.campaigns))
+    .catch((error) => {
+      setCampaigns((current) => current ?? []);
+      props.onError(error instanceof Error ? error.message : 'Unable to load the banners.');
+    });
+  onMount(() => { void load(); });
 
   const applyTemplate = (key: string) => {
     const template = CAMPAIGN_TEMPLATES.find((item) => item.key === key);
@@ -183,12 +185,12 @@ export function BannersPanel(props: { onNotice: (message: string) => void; onErr
   };
 
   return (
-    <Show when={campaigns()} fallback={<Loading description="Loading banners" withOverlay={false} />}>
+    <Show when={campaigns()} fallback={<TableSkeleton columns={6} label="Loading banners" />}>
       {(list) => (
         <>
           <div class="admin-offers__toolbar">
             <p>The banner at the top of the website, the Dashboard and LXC. It shows between its start and end dates. A top-up bonus also adds the extra credit while it runs.</p>
-            <Show when={canWrite()}><Button size="sm" renderIcon={Add} onClick={newCampaign}>New banner</Button></Show>
+            <div class="admin-offers__actions"><Refresh part="dashboard-site-campaigns:list" label="banners" onRefresh={load} /><Show when={canWrite()}><Button size="sm" renderIcon={Add} onClick={newCampaign}>New banner</Button></Show></div>
           </div>
           <Show when={list().length} fallback={<InlineNotification kind="info" lowContrast hideCloseButton title="No banners yet" />}>
             <TableContainer>

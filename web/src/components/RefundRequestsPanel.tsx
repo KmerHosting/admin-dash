@@ -1,7 +1,10 @@
 import { createEffect, createSignal, For, on, Show } from 'solid-js';
-import { Button, InlineNotification, Loading, Modal, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag, TextArea, View } from '@/carbon';
+import { Button, InlineNotification, Modal, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextArea, View } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
+import { TableSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
+import { State } from './StatusDot';
 
 // Refund requests: 30 days for Shared Hosting, 72 hours for the first paid VPS of an account
 // (admin-data-tools function). Approving credits the customer's KmerHosting account balance and
@@ -72,12 +75,13 @@ export function RefundRequestsPanel(props: { onNotice: (message: string) => void
 
   const open = () => viewing()?.status === 'requested' && canWrite();
   return (
-    <Show when={rows()} fallback={<Loading small withOverlay={false} description="Loading refund requests" />}>
+    <Show when={rows()} fallback={<TableSkeleton columns={7} label="Loading refund requests" />}>
       {(list) => (
         <>
           <InlineNotification kind="info" lowContrast hideCloseButton title="Refunds go to account credit only" subtitle="Approving adds the amount to the customer's balance, issues a credit note and cancels the service. A VPS is stopped within about 5 minutes and is never deleted automatically: an administrator deletes it later." />
           <div class="list-filters">
             <Select id="refund-status" size="sm" labelText="Status" value={filter()} options={FILTERS} onChange={(event) => setFilter(event.currentTarget.value)} />
+            <Refresh part="admin_refunds" label="refund requests" onRefresh={load} />
           </div>
           <Show when={list().length} fallback={<InlineNotification kind="info" lowContrast hideCloseButton title="No refund requests in this view" />}>
             <TableContainer>
@@ -96,7 +100,7 @@ export function RefundRequestsPanel(props: { onNotice: (message: string) => void
                         <TableCell>{row.customerName || row.customerEmail || '—'}<Show when={row.customerName && row.customerEmail}><span class="table-secondary">{row.customerEmail}</span></Show></TableCell>
                         <TableCell>{row.description}<span class="table-secondary">{productLabel(row)}</span></TableCell>
                         <TableCell>{usd(row.amountUsd)}</TableCell>
-                        <TableCell><Tag type={STATUS_TAG[row.status] || 'gray'} size="sm">{STATUS_LABEL[row.status] || row.status}</Tag></TableCell>
+                        <TableCell><State type={STATUS_TAG[row.status] || 'gray'}>{STATUS_LABEL[row.status] || row.status}</State></TableCell>
                         <TableCell>{formatDate(row.createdAt)}</TableCell>
                         <TableCell><Button kind="ghost" size="sm" hasIconOnly renderIcon={View} iconDescription="Open" tooltipPosition="left" onClick={() => { setViewing(row); setNote(row.adminNote || ''); }} /></TableCell>
                       </TableRow>

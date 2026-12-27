@@ -1,8 +1,10 @@
 import { For, Show } from 'solid-js';
-import { Button, InlineNotification, Loading, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@/carbon';
+import { Button, InlineNotification, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/carbon';
 import { authRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
 import type { OAuthClient, OAuthConnection } from '@/lib/admin-types';
+import { TableSkeleton } from './Skeletons';
+import { State } from './StatusDot';
 
 function date(value: string | null) {
   return value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
@@ -27,7 +29,7 @@ export function McpConnectionsPanel(props: {
   };
 
   return (
-    <Show when={!props.loading} fallback={<Loading description="Loading MCP connections" />}>
+    <Show when={!props.loading} fallback={<TableSkeleton columns={6} label="Loading MCP connections" />}>
       <div class="admin-mcp-connections">
         <p>OAuth connections created by ChatGPT, Claude, Gemini and other MCP clients. Revoking a token immediately blocks API and MCP access. Terminal, root credential and reinstall scopes are only granted to clients approved here.</p>
         <Show when={!props.clients.length && !props.connections.length}>
@@ -44,9 +46,9 @@ export function McpConnectionsPanel(props: {
                       <TableCell><strong>{client.client_name}</strong><br /><small>{client.client_id}</small></TableCell>
                       <TableCell>{client.redirect_uris.join(', ')}</TableCell>
                       <TableCell>{date(client.created_at)}</TableCell>
-                      <TableCell><Tag type={client.revoked_at ? 'red' : 'green'}>{client.revoked_at ? 'revoked' : 'active'}</Tag></TableCell>
+                      <TableCell><State type={client.revoked_at ? 'red' : 'green'}>{client.revoked_at ? 'revoked' : 'active'}</State></TableCell>
                       <TableCell>
-                        <Tag type={client.approved_at ? 'green' : 'warm-gray'}>{client.approved_at ? 'approved' : 'unverified'}</Tag>
+                        <State type={client.approved_at ? 'green' : 'warm-gray'}>{client.approved_at ? 'approved' : 'unverified'}</State>
                         <Show when={canWrite() && !client.revoked_at}>
                           <br /><Button size="sm" kind={client.approved_at ? 'danger--tertiary' : 'tertiary'} onClick={() => void setApproved(client.client_id, !client.approved_at)}>{client.approved_at ? 'Withdraw approval' : 'Approve'}</Button>
                         </Show>
@@ -72,7 +74,7 @@ export function McpConnectionsPanel(props: {
                       <TableCell>{date(connection.last_used_at)}</TableCell>
                       <TableCell>{date(connection.expires_at)}</TableCell>
                       <TableCell>
-                        <Show when={!connection.revoked_at} fallback={<Tag type="red">revoked</Tag>}>
+                        <Show when={!connection.revoked_at} fallback={<State type="red">revoked</State>}>
                           <Show when={canWrite()} fallback="—">
                             <Button size="sm" kind="danger--tertiary" onClick={() => void revoke(connection.id)}>Revoke</Button>
                           </Show>

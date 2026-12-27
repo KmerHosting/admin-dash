@@ -1,11 +1,13 @@
 import { createSignal, For, onMount, Show } from 'solid-js';
-import { Button, Column, Renew, Grid, Layer, Loading, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextInput, Tile } from '@/carbon';
+import { Button, Column, Grid, Layer, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextInput, Tile } from '@/carbon';
 import { signupFailuresRows, signupFailuresSummary, type SignupFailureFilters, type SignupFailureSummary } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
 import { CarbonBarChart } from './CarbonDataVisualization';
 import { SectionHeading } from './AdminShell';
 import { countryName } from './LoginAttemptsPanel';
 import { StatusDot } from './StatusDot';
+import { TableSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
 
 // Failed sign-ups (KmerHosting/kmerhosting-supabase#44): addresses refused by the Auth hook
 // (blocked domain, invalid) and sign-up errors reported by the Dashboard (rate limit, captcha, other).
@@ -82,10 +84,11 @@ export function SignupFailuresPanel(props: { onError: (message: string) => void 
         <Select id="signup-entry" size="sm" labelText="Entry path" value={entry()} options={entryOptions()} onChange={(event) => setEntry(event.currentTarget.value)} />
         <TextInput id="signup-domain" size="sm" labelText="Domain" placeholder="example.com" value={domain()} onInput={(event) => setDomain(event.currentTarget.value)} />
         <TextInput id="signup-country" size="sm" labelText="Country (ISO code)" placeholder="CM" maxLength={2} value={country()} onInput={(event) => setCountry(event.currentTarget.value)} />
-        <Button type="submit" size="sm" renderIcon={Renew} disabled={loading()}>Apply</Button>
+        <Button type="submit" size="sm" disabled={loading()}>Apply</Button>
+        <Refresh part="/admin/security/signups" label="failed sign-ups" onRefresh={load} />
         <Button kind="tertiary" size="sm" disabled={exporting() || !summary()?.totals.attempts} onClick={() => void exportCsv()}>{exporting() ? 'Exporting...' : 'Export CSV'}</Button>
       </form>
-      <Show when={summary()} fallback={<Loading small withOverlay={false} description="Loading failed sign-ups" />}>
+      <Show when={summary()} fallback={<TableSkeleton columns={5} label="Loading failed sign-ups" />}>
         {(data) => (
           <Grid class="home admin-overview">
             <For each={[

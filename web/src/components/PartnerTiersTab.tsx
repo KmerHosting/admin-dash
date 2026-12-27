@@ -1,8 +1,10 @@
 import { createSignal, For, onMount, Show } from 'solid-js';
-import { Button, InlineNotification, Loading, NumberInput, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextInput } from '@/carbon';
+import { Button, InlineNotification, NumberInput, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextInput } from '@/carbon';
 import { partnerProgramRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
 import { useConfirm } from './ConfirmDialog';
+import { TableSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
 
 // Reseller discount grid (partner_discount_tiers): tier by reseller MRR at month close.
 type Tier = { code: string; name: string; minMrrUsd: number; percent: number };
@@ -60,9 +62,10 @@ export function PartnerTiersTab(props: { onNotice: (message: string) => void; on
   const tier = (code: string) => (tiers() || []).find((row) => row.code === code)!;
 
   return (
-    <Show when={tiers()} fallback={<Loading description="Loading discount tiers" withOverlay={false} />}>
+    <Show when={tiers()} fallback={<TableSkeleton columns={4} label="Loading discount tiers" />}>
       <div class="admin-offers__toolbar">
         <p>Discount on the net price of reseller orders and renewals. A partner is placed in a tier by the MRR of active services at month close, and keeps it the whole next month.</p>
+        <Show when={!dirty()}><Refresh part="admin_partner_tiers" label="discount tiers" onRefresh={load} /></Show>
         <Show when={canWrite()}><Button size="sm" disabled={!dirty() || saving()} onClick={() => void save()}>{saving() ? 'Saving…' : 'Save tiers'}</Button></Show>
       </div>
       <Show when={problem()}><InlineNotification kind="error" lowContrast hideCloseButton title={problem()} /></Show>

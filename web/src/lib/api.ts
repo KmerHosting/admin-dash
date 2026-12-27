@@ -5,6 +5,7 @@
  * session in sessionStorage and drops it when the backend says it is missing or expired.
  */
 import type { SessionResponse } from './admin-types';
+import { describeRequest, forgetAll, readPart } from './parts';
 
 // Build-time values, with the names of the Next.js app (see vite.config.ts and .env.example).
 const apiUrl = import.meta.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -31,7 +32,15 @@ export function saveStoredSession(session: SessionResponse) {
   window.sessionStorage.setItem(storageKey, JSON.stringify(session));
 }
 
+/** Reads go through the memory of lib/parts.ts; a change empties it once it is done, also when it failed. */
 async function request<T>(functionPath: string, body: Record<string, unknown>): Promise<T> {
+  const { part, key, kind } = describeRequest(functionPath, body);
+  if (kind === 'read') return readPart(part, key, () => send<T>(functionPath, body));
+  if (kind === 'neutral') return send<T>(functionPath, body);
+  try { return await send<T>(functionPath, body); } finally { forgetAll(); }
+}
+
+async function send<T>(functionPath: string, body: Record<string, unknown>): Promise<T> {
   if (!apiUrl || !publishableKey) throw new Error('Sign-in is not configured.');
   const session = storedSession();
   const response = await fetch(`${apiUrl}${functionPath}`, {
@@ -69,6 +78,7 @@ export async function adminSignOut() {
     await authRequest('/admin/auth/logout', {});
   } finally {
     clearStoredSession();
+    forgetAll();
   }
 }
 
@@ -77,7 +87,11 @@ export type PlatformTargetState = { maintenance: boolean; reason: string | null;
 export type PlatformStatusResponse = { targets: Record<PlatformTarget, PlatformTargetState> };
 
 // Maintenance switch of the website, the customer Dashboard and the LXC platform.
-export async function platformStatus(): Promise<PlatformStatusResponse> {
+export function platformStatus(): Promise<PlatformStatusResponse> {
+  return readPart('platform-status', 'platform-status', readPlatformStatus);
+}
+
+async function readPlatformStatus(): Promise<PlatformStatusResponse> {
   if (!apiUrl) throw new Error('Sign-in is not configured.');
   // Public read; cache-busted so the console always shows what was just saved.
   const response = await fetch(`${apiUrl}/functions/v1/dashboard-platform-status?t=${Date.now()}`, { cache: 'no-store' });

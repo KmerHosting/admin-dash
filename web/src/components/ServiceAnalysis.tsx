@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from 'solid-js';
-import { Accordion, AccordionItem, Button, InlineNotification, Layer, Loading, Modal, TabPanel, Tabs, Tag, TextArea } from '@/carbon';
+import { Accordion, AccordionItem, Button, InlineNotification, Layer, Modal, TabPanel, Tabs, Tag, TextArea } from '@/carbon';
 import { serviceAdminRequest } from '@/lib/api';
 import type { AccountAnalysis } from '@/lib/admin-types';
 import { formatDate, statusTag } from '@/lib/format';
@@ -8,6 +8,9 @@ import { useConfirm } from './ConfirmDialog';
 import { FloatingToast } from './FloatingToast';
 import { CarbonBarChart, CarbonDonutChart, CarbonLineChart } from './CarbonDataVisualization';
 import { ResellerPasswordModal } from './UserModals';
+import { CardsSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
+import { State } from './StatusDot';
 
 type Service = AccountAnalysis['services'][number];
 
@@ -119,8 +122,8 @@ export function AdminAccountAnalysisView(props: { analysis: AccountAnalysis | nu
     return (
       <AccordionItem title={`${service().name} - ${service().plan || 'Plan not specified'}`}>
         <div class="admin-analysis-service-meta">
-          <Tag type={statusTag(service().status)}>{service().status}</Tag><span>{service().category}</span><span>{service().renewsAt ? `Renews ${formatDate(service().renewsAt)}` : 'No renewal date'}</span>
-          <Show when={billingHold()}><Tag type="warm-gray">Billing hold</Tag></Show>
+          <State type={statusTag(service().status)}>{service().status}</State><span>{service().category}</span><span>{service().renewsAt ? `Renews ${formatDate(service().renewsAt)}` : 'No renewal date'}</span>
+          <Show when={billingHold()}><State type="warm-gray">Billing hold</State></Show>
         </div>
         <Show when={canWrite()} fallback={<p class="admin-service-action-note">Read-only access: only administrators can change services.</p>}>
           <div class="admin-service-actions" aria-label={`Lifecycle controls for ${service().name}`}>
@@ -163,13 +166,13 @@ export function AdminAccountAnalysisView(props: { analysis: AccountAnalysis | nu
   };
 
   return (
-    <Show when={!props.loading} fallback={<div class="admin-analysis-loading"><Loading small withOverlay={false} description="Loading customer analysis" /></div>}>
+    <Show when={!props.loading} fallback={<CardsSkeleton count={2} label="Loading the services of this customer" />}>
       <Show when={props.analysis} fallback={<InlineNotification kind="info" lowContrast hideCloseButton title="Select a customer" subtitle="Choose a customer in the list below to see their services here." />}>
         {(analysis) => {
           const productServices = () => analysis().products.map((product) => ({ label: readableLabel(product.product), value: product.serviceCount }));
           return (
             <section class="admin-analysis" aria-label={`Account analysis for ${analysis().account.email}`}>
-              <div class="admin-analysis-heading"><div><h2>{analysis().account.fullName || analysis().account.email}</h2><p>{analysis().account.email}</p></div><Tag type={statusTag(analysis().account.status)}>{analysis().account.status}</Tag></div>
+              <div class="admin-analysis-heading"><div><h2>{analysis().account.fullName || analysis().account.email}</h2><p>{analysis().account.email}</p></div><div class="admin-panel-tools"><State type={statusTag(analysis().account.status)}>{analysis().account.status}</State><Refresh part="/admin/users/analysis" label="the services of this customer" onRefresh={() => props.onRefresh()} /></div></div>
               <FloatingToast kind={actionNotice()?.kind ?? 'info'} title={actionNotice()?.title} subtitle={actionNotice()?.subtitle} onClose={() => setActionNotice(null)} />
               {/* Management first (the services and their controls); the account charts in the next tab. */}
               <Tabs label={`Account analysis for ${analysis().account.email}`} titles={[`Services (${analysis().services.length})`, 'Account charts']} class="hosting-manage__tabs" panelClass="hosting-manage__panel">

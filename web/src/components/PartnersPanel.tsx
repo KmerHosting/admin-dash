@@ -1,8 +1,8 @@
 import { createMemo, createSignal, For, onMount, Show, type JSX } from 'solid-js';
 import {
-  Button, Checkbox, Close, DocumentPdf, DocumentSigned, Download, FileUploaderDropContainer, FileUploaderItem, InlineNotification, Loading, Modal,
-  NumberInput, Pen, RadioButton, RadioButtonGroup, Renew, Select, Send, TabPanel, Tabs, Table, TableBody, TableCell, TableContainer, TableHead,
-  TableHeader, TableRow, Tag, TextArea, TextInput, View,
+  Button, Checkbox, Close, DocumentPdf, DocumentSigned, Download, FileUploaderDropContainer, FileUploaderItem, InlineNotification, Modal,
+  NumberInput, Pen, RadioButton, RadioButtonGroup, Select, Send, TabPanel, Tabs, Table, TableBody, TableCell, TableContainer, TableHead,
+  TableHeader, TableRow, TextArea, TextInput, View,
 } from '@/carbon';
 import { partnerProgramRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
@@ -11,6 +11,9 @@ import { useConfirm } from './ConfirmDialog';
 import { PartnerTiersTab } from './PartnerTiersTab';
 import { ResellerOrdersTab } from './ResellerOrdersTab';
 import { StatusDot } from './StatusDot';
+import { TableSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
+import { State } from './StatusDot';
 
 // Partner program (dash repo: 20261126150000_partner_program.sql + partner-program function).
 // Applications from kmerhosting.com/partners/apply -> agreement (template or uploaded PDF) ->
@@ -312,7 +315,7 @@ export function PartnersPanel(props: { onNotice: (message: string) => void; onEr
   ];
 
   return (
-    <Show when={data()} fallback={<Show when={loading()}><Loading description="Loading the partner program" withOverlay={false} /></Show>}>
+    <Show when={data()} fallback={<Show when={loading()}><TableSkeleton columns={6} label="Loading the partner program" /></Show>}>
       {(overview) => (
         <div class="admin-offers admin-partners">
           <Show when={awaitingCountersign()}>
@@ -325,7 +328,7 @@ export function PartnersPanel(props: { onNotice: (message: string) => void; onEr
                 <div class="admin-offers__actions">
                   <Select id="partner-status-filter" size="sm" labelText="Show" hideLabel value={statusFilter()} options={APPLICATION_FILTERS} onChange={(event) => setStatusFilter(event.currentTarget.value)} />
                   <Button kind="ghost" size="sm" renderIcon={Download} disabled={!applications().length} onClick={() => exportApplications()}>Export CSV</Button>
-                  <Button kind="ghost" size="sm" renderIcon={Renew} onClick={() => void load()}>Refresh</Button>
+                  <Refresh part="partner-program:admin_overview" label="partners" onRefresh={load} />
                 </div>
               </div>
               <Show when={applications().length} fallback={<p class="admin-empty">No application here yet.</p>}>
@@ -342,8 +345,8 @@ export function PartnersPanel(props: { onNotice: (message: string) => void; onEr
                               <TableCell><strong>{application.company_name}</strong><br /><small>{application.country}, {label('core_business', application.core_business)}</small></TableCell>
                               <TableCell>{application.first_name} {application.last_name}<br /><small>{application.email}{application.free_email ? ' (free email)' : ''}</small></TableCell>
                               <TableCell>{applicationProducts(application)}</TableCell>
-                              <TableCell><Tag size="sm" type={STATUS_TAG[application.status] || 'gray'}>{statusLabel(application.status)}</Tag></TableCell>
-                              <TableCell><Show when={agreement()} fallback="—">{(current) => <Tag size="sm" type={STATUS_TAG[current().status] || 'gray'}>{statusLabel(current().status)}</Tag>}</Show></TableCell>
+                              <TableCell><State type={STATUS_TAG[application.status] || 'gray'}>{statusLabel(application.status)}</State></TableCell>
+                              <TableCell><Show when={agreement()} fallback="—">{(current) => <State type={STATUS_TAG[current().status] || 'gray'}>{statusLabel(current().status)}</State>}</Show></TableCell>
                               <TableCell><Button kind="ghost" size="sm" renderIcon={View} onClick={() => { setViewing(application); setNotes(application.notes || ''); }}>Open</Button></TableCell>
                             </TableRow>
                           );
@@ -369,7 +372,7 @@ export function PartnersPanel(props: { onNotice: (message: string) => void; onEr
                               <TableCell><strong>{agreement.reference}</strong><br /><small>{agreement.source === 'upload' ? 'Uploaded PDF' : 'From template'}, {agreement.page_count} page{agreement.page_count === 1 ? '' : 's'}</small></TableCell>
                               <TableCell>{application()?.company_name || '—'}<br /><small>{agreement.signer_name}, {agreement.signer_email}</small></TableCell>
                               <TableCell>{agreement.terms?.termMonths ? `${agreement.terms.termMonths} months` : '—'}<br /><small>{agreement.terms?.startDate ? `From ${formatDate(agreement.terms.startDate)}` : ''}</small></TableCell>
-                              <TableCell><Tag size="sm" type={STATUS_TAG[agreement.status] || 'gray'}>{statusLabel(agreement.status)}</Tag></TableCell>
+                              <TableCell><State type={STATUS_TAG[agreement.status] || 'gray'}>{statusLabel(agreement.status)}</State></TableCell>
                               <TableCell><small>{progress(agreement)}</small></TableCell>
                               <TableCell>{agreementActions(agreement)}</TableCell>
                             </TableRow>
@@ -401,7 +404,7 @@ export function PartnersPanel(props: { onNotice: (message: string) => void; onEr
                               <TableCell>{partnerActivatedAt(partner) ? formatDate(partnerActivatedAt(partner)) : 'Not activated'}</TableCell>
                               <TableCell><Show when={partnerTier(partner)} fallback="—">{(tier) => <>{statusLabel(tier())}<br /><small>{partnerPercent(partner)}% discount</small></>}</Show></TableCell>
                               <TableCell>{partner.status === 'active' ? usd(partnerMrr(partner)) : '—'}</TableCell>
-                              <TableCell><Show when={partner.user_id} fallback={<small>No account with this email yet</small>}><Tag size="sm" type="green">Linked</Tag></Show></TableCell>
+                              <TableCell><Show when={partner.user_id} fallback={<small>No account with this email yet</small>}><State type="green">Linked</State></Show></TableCell>
                               <TableCell>
                                 <div class="admin-offers__actions">
                                   <Show when={agreement()}>{(current) => <Button kind="ghost" size="sm" renderIcon={DocumentSigned} onClick={() => void openFile(current())}>Agreement</Button>}</Show>
@@ -447,7 +450,7 @@ export function PartnersPanel(props: { onNotice: (message: string) => void; onEr
                     <div><dt>Application</dt><dd>{current().reference}</dd></div>
                     <div><dt>Received</dt><dd>{formatDate(current().created_at, true)}</dd></div>
                     <div><dt>Contact</dt><dd>{current().first_name} {current().last_name}, {current().job_title}</dd></div>
-                    <div><dt>Email</dt><dd><a href={`mailto:${current().email}`}>{current().email}</a><Show when={current().free_email}><Tag size="sm" type="warm-gray">Free email</Tag></Show></dd></div>
+                    <div><dt>Email</dt><dd><a href={`mailto:${current().email}`}>{current().email}</a><Show when={current().free_email}><State type="warm-gray">Free email</State></Show></dd></div>
                     <div><dt>Phone</dt><dd><a href={`tel:${current().phone.replace(/[^+\d]/g, '')}`}>{current().phone}</a></dd></div>
                     <div><dt>Website</dt><dd><Show when={current().company_website} fallback="—">{(website) => <a href={website()} target="_blank" rel="noreferrer">{website()}</a>}</Show></dd></div>
                     <div><dt>Country</dt><dd>{current().country}</dd></div>
@@ -464,7 +467,7 @@ export function PartnersPanel(props: { onNotice: (message: string) => void; onEr
                   </dl>
                   <TextArea id="partner-notes" labelText="Internal notes" rows={3} value={notes()} onInput={(event) => setNotes(event.currentTarget.value)} maxLength={4000} readOnly={!canWrite()} />
                   <div class="admin-offers__actions">
-                    <Tag size="md" type={STATUS_TAG[current().status] || 'gray'}>{statusLabel(current().status)}</Tag>
+                    <State type={STATUS_TAG[current().status] || 'gray'}>{statusLabel(current().status)}</State>
                     <Show when={canWrite() && current().status === 'new'}>
                       <Button kind="ghost" size="sm" onClick={() => { const target = current(); void setApplicationStatus(target, 'reviewing', 'Marked as reviewing.'); setViewing({ ...target, status: 'reviewing' }); }}>Mark as reviewing</Button>
                     </Show>
