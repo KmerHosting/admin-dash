@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.46.1](https://github.com/KmerHosting/admin-dash/compare/v0.46.0...v0.46.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* Free VPS requests without screenshots ([#79](https://github.com/KmerHosting/admin-dash/issues/79)) ([2f3dc3b](https://github.com/KmerHosting/admin-dash/commit/2f3dc3b2e1b0a4b02ef705c987cb64ef7b57697f)), closes [#78](https://github.com/KmerHosting/admin-dash/issues/78)
+
 ## [0.46.0](https://github.com/KmerHosting/admin-dash/compare/v0.45.0...v0.46.0) (2026-12-26)
 
 
