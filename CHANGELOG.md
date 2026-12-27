@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.48.0](https://github.com/KmerHosting/admin-dash/compare/v0.47.0...v0.48.0) (2026-12-27)
+
+
+### Features
+
+* clearer website clicks page with sources by category and campaigns ([6e10ae3](https://github.com/KmerHosting/admin-dash/commit/6e10ae320c364b02bbe283eede8b3de930653224))
+* conversion page, from sign-up to paid orders ([2f09b25](https://github.com/KmerHosting/admin-dash/commit/2f09b25aea351a018411f9ba5aa8a9d6e8cfc5e2))
+* linked accounts to review, and people removed from the waitlist ([14f091c](https://github.com/KmerHosting/admin-dash/commit/14f091c581db345ec0225e575c2321946e4e06cd))
+
 ## [0.47.0](https://github.com/KmerHosting/admin-dash/compare/v0.46.1...v0.47.0) (2026-12-27)
 
 
