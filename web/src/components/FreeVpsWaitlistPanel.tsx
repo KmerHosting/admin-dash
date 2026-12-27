@@ -5,6 +5,7 @@ import {
   canInvite, capacityWarning, clearInviteResult, filterWaitlist, hostLoadText, invitedWithoutEmail, inviteProgress, inviteResult, LEVEL_LABELS, LEVEL_TONES, startInvites, STATE_LABELS, STATE_TONES,
   type Waitlist, type WaitlistEntry, type WaitlistState,
 } from '@/lib/free-vps';
+import { KIND_LABELS } from '@/lib/linked-accounts';
 import { useCanWrite } from '@/lib/permissions';
 import { useConfirm } from './ConfirmDialog';
 import { TruncationNotice } from './ListTools';
@@ -213,7 +214,7 @@ export function FreeVpsWaitlistPanel(props: { onNotice: (message: string) => voi
                               </Show>
                             </TableCell>
                           </Show>
-                          <TableCell>{row.email}<span class="table-secondary">{[displayName('region', row.country), displayName('language', row.locale)].filter(Boolean).join(' · ')}</span></TableCell>
+                          <TableCell>{row.email}<span class="table-secondary">{[displayName('region', row.country), displayName('language', row.locale)].filter(Boolean).join(' · ')}</span><Show when={row.linkedToSuspended}>{(link) => <span class="linked-flag"><StatusDot status="Linked to a suspended account" tone="error" /><span class="table-secondary">{link().email}: {link().kinds.map((kind) => KIND_LABELS[kind] ?? kind).join(', ')}</span></span>}</Show></TableCell>
                           <TableCell>{formatDate(row.created_at)}<span class="table-secondary">Signed up {formatDate(row.signupAt)}</span></TableCell>
                           <TableCell>
                             <StatusDot status={STATE_LABELS[row.state] || row.state} tone={STATE_TONES[row.state]} />

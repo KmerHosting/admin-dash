@@ -43,6 +43,8 @@ const FailedOperationsPanel = lazy(() => import('./FailedOperationsPanel').then(
 const BlockedDomainsPanel = lazy(() => import('./BlockedDomainsPanel').then((module) => ({ default: module.BlockedDomainsPanel })));
 const LoginAttemptsPanel = lazy(() => import('./LoginAttemptsPanel').then((module) => ({ default: module.LoginAttemptsPanel })));
 const ConversionPanel = lazy(() => import('./ConversionPanel').then((module) => ({ default: module.ConversionPanel })));
+const LinkedAccountsPanel = lazy(() => import('./LinkedAccountsPanel').then((module) => ({ default: module.LinkedAccountsPanel })));
+const WaitlistRemovalsPanel = lazy(() => import('./WaitlistRemovalsPanel').then((module) => ({ default: module.WaitlistRemovalsPanel })));
 const ClicksPanel = lazy(() => import('./ClicksPanel').then((module) => ({ default: module.ClicksPanel })));
 const SignupFailuresPanel = lazy(() => import('./SignupFailuresPanel').then((module) => ({ default: module.SignupFailuresPanel })));
 const BlockedDomainUsersPanel = lazy(() => import('./BlockedDomainUsersPanel').then((module) => ({ default: module.BlockedDomainUsersPanel })));
@@ -88,6 +90,7 @@ const sections = {
   activity: { title: 'Delivery activity', description: 'System reminders and outbound email recorded during the last seven days.', icon: Activity },
   security: { title: 'Active sessions', description: 'Inspect and revoke active customer Supabase Auth sessions.', icon: Locked },
   loginAttempts: { nav: 'Login attempts', title: 'Login attempts', description: 'Every sign-in attempt on the servers (SSH, mail, databases, LXC panel) and on the Dashboard and Admin Console, by country, hour, service, host, IP and username.', icon: Security },
+  linkedAccounts: { nav: 'Linked accounts', title: 'Linked accounts', description: 'Accounts that probably belong to one person, with the reason. For review: no account is suspended automatically.', icon: UserMultiple },
   signupFailures: { nav: 'Failed sign-ups', title: 'Failed sign-ups', description: 'Email addresses whose sign-up failed: refused by the signup guard (blocked domain, invalid) or stopped by an error (rate limit, captcha), by reason, domain and country.', icon: Security },
   conversion: { title: 'Conversion', description: 'How many people who sign up become paying customers: Chinese users, or any language or country, against all others.', icon: ChartBar },
   siteClicks: { nav: 'Website clicks', title: 'Website clicks', description: 'Where the visits of kmerhosting.com, the blog, the documentation, the Dashboard and the LXC portal come from, and what visitors click. Known robots are left out.', icon: ChartBar },
@@ -105,11 +108,11 @@ const navigationGroups: Array<{ label: string; icon: IconComponent; keys: Sectio
   { label: 'Customers and services', icon: UserMultiple, keys: ['users', 'services', 'partners', 'freeVps', 'lxcServers', 'lxcHosts', 'blockedDomains', 'blockedDomainUsers'] },
   { label: 'Billing', icon: Wallet, keys: ['payments', 'paymentsHealth', 'debts', 'renewals', 'offers', 'customPlans', 'referrals', 'affiliates', 'donations', 'cashback', 'refunds'] },
   { label: 'Customer operations', icon: Email, keys: ['support', 'events', 'activity', 'newsletter'] },
-  { label: 'Security and integrations', icon: Security, keys: ['security', 'abuseReports', 'abuseAlerts', 'loginAttempts', 'signupFailures', 'audit', 'oauth', 'apiKeys'] },
+  { label: 'Security and integrations', icon: Security, keys: ['security', 'abuseReports', 'abuseAlerts', 'linkedAccounts', 'loginAttempts', 'signupFailures', 'audit', 'oauth', 'apiKeys'] },
 ];
 const sideNavModeStorageKey = 'kmerhosting_admin_sidenav_mode';
 /** Sections that render one self-loading panel under the section heading. */
-const panelSections: SectionKey[] = ['maintenance', 'debts', 'apiKeys', 'newsletter', 'donations', 'cashback', 'offers', 'customPlans', 'partners', 'affiliates', 'refunds', 'freeVps', 'lxcServers', 'abuseReports', 'abuseAlerts', 'failedOperations', 'lxcHosts', 'blockedDomains', 'blockedDomainUsers', 'loginAttempts', 'signupFailures', 'siteClicks', 'conversion', 'audit', 'paymentsHealth'];
+const panelSections: SectionKey[] = ['maintenance', 'debts', 'apiKeys', 'newsletter', 'donations', 'cashback', 'offers', 'customPlans', 'partners', 'affiliates', 'refunds', 'freeVps', 'lxcServers', 'abuseReports', 'abuseAlerts', 'failedOperations', 'lxcHosts', 'blockedDomains', 'blockedDomainUsers', 'loginAttempts', 'linkedAccounts', 'signupFailures', 'conversion', 'siteClicks', 'audit', 'paymentsHealth'];
 const renewalLimits = limits.map((limit) => ({ value: String(limit), text: `Next ${limit}` }));
 const activityLimits = limits.map((limit) => ({ value: String(limit), text: `Show ${limit}` }));
 
@@ -454,7 +457,7 @@ export function AdminConsole(props: { session: SessionResponse; onSignOut: () =>
       case 'maintenance': return <MaintenancePanel onNotice={setNotice} onError={setError} />;
       case 'partners': return <PartnersPanel onNotice={setNotice} onError={setError} />;
       case 'affiliates': return <AffiliateProgramPanel onNotice={setNotice} onError={setError} />;
-      case 'freeVps': return <><FreeVpsRequestsPanel onNotice={setNotice} onError={setError} /><FreeVpsWaitlistPanel onNotice={setNotice} onError={setError} /></>;
+      case 'freeVps': return <><FreeVpsRequestsPanel onNotice={setNotice} onError={setError} /><FreeVpsWaitlistPanel onNotice={setNotice} onError={setError} /><WaitlistRemovalsPanel onError={setError} onOpenCustomer={openCustomerId} /></>;
       case 'lxcServers': return <LxcServersPanel onNotice={setNotice} onError={setError} onOpenCustomer={openCustomerId} onOpenAlerts={() => navigate('abuseAlerts')} />;
       case 'failedOperations': return <FailedOperationsPanel onError={setError} onRead={() => void loadAbuseUnread()} />;
       case 'abuseReports': return <AbuseReportsPanel onNotice={setNotice} onError={setError} onOpenCustomer={openCustomerId} onNewCount={setNewReports} />;
@@ -463,6 +466,7 @@ export function AdminConsole(props: { session: SessionResponse; onSignOut: () =>
       case 'blockedDomainUsers': return <BlockedDomainUsersPanel onError={setError} />;
       case 'blockedDomains': return <BlockedDomainsPanel onNotice={setNotice} onError={setError} />;
       case 'loginAttempts': return <LoginAttemptsPanel onError={setError} />;
+      case 'linkedAccounts': return <LinkedAccountsPanel onNotice={setNotice} onError={setError} onOpenCustomer={openCustomerId} />;
       case 'signupFailures': return <SignupFailuresPanel onError={setError} />;
       case 'conversion': return <ConversionPanel onError={setError} />;
       case 'siteClicks': return <ClicksPanel onError={setError} />;
