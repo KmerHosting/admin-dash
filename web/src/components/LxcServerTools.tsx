@@ -1,7 +1,10 @@
 import { createEffect, createSignal, For, on, onCleanup, Show } from 'solid-js';
-import { Button, InlineNotification, Loading, Modal, Tag, TextArea, Toggle } from '@/carbon';
+import { Button, InlineNotification, Modal, TextArea, Toggle } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
 import { StatusDot } from './StatusDot';
+import { LinesSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
+import { State } from './StatusDot';
 
 // Tools shared by the LXC servers page and the abuse alerts page: power actions (with an optional,
 // off-by-default in-app notice to the customer), the admin terminal, logs and read-only live checks.
@@ -180,11 +183,13 @@ function Block(props: { title: string; text: string }) {
 export function LxcLogsModal(props: { target: LxcTarget | null; onClose: () => void }) {
   const [logs, setLogs] = createSignal<LogsResponse | null>(null);
   const [error, setError] = createSignal('');
-  createEffect(on(() => props.target, (target) => {
+  const load = () => {
+    const target = props.target;
     setLogs(null);
     setError('');
     if (target) dataToolsRequest<LogsResponse>('admin_lxc_logs', { id: target.id }).then(setLogs).catch((reason) => setError(errorText(reason, 'Unable to load the logs.')));
-  }));
+  };
+  createEffect(on(() => props.target, load));
   const events = () => {
     const h = logs()?.history;
     return (Array.isArray(h) ? h : h?.events) || [];
@@ -192,9 +197,10 @@ export function LxcLogsModal(props: { target: LxcTarget | null; onClose: () => v
   return (
     <Modal open={Boolean(props.target)} passiveModal size="lg" hasScrollingContent modalHeading={props.target ? `Logs, ${props.target.hostname || props.target.lxdName}` : ''} onRequestClose={props.onClose}>
       <Show when={error()}><InlineNotification kind="error" lowContrast hideCloseButton title={error()} /></Show>
-      <Show when={logs()} fallback={<Show when={!error()}><Loading small withOverlay={false} description="Loading logs" /></Show>}>
+      <Show when={logs()} fallback={<Show when={!error()}><LinesSkeleton lines={6} label="Loading logs" /></Show>}>
         {(data) => (
           <>
+            <div class="admin-panel-tools"><Refresh part="admin_lxc_logs" label="the logs" onRefresh={load} /></div>
             <section class="lxc-tools__block">
               <h3>Admin actions</h3>
               <Show when={data().adminActions.length} fallback={<p class="table-secondary">No admin action on this server.</p>}>
@@ -206,7 +212,7 @@ export function LxcLogsModal(props: { target: LxcTarget | null; onClose: () => v
             <section class="lxc-tools__block">
               <h3>Server history</h3>
               <ul class="lxc-tools__list">
-                <For each={events()}>{(e) => <li><span>{new Date(String(e.createdAt || e.created_at)).toLocaleString()}</span> <Tag size="sm" type={e.level === 'error' ? 'red' : e.level === 'warning' ? 'warm-gray' : 'gray'}>{e.level}</Tag> {e.message}</li>}</For>
+                <For each={events()}>{(e) => <li><span>{new Date(String(e.createdAt || e.created_at)).toLocaleString()}</span> <State type={e.level === 'error' ? 'red' : e.level === 'warning' ? 'warm-gray' : 'gray'}>{e.level}</State> {e.message}</li>}</For>
               </ul>
             </section>
             <Block title="Recent errors (journal)" text={data().errors} />

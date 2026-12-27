@@ -1,7 +1,9 @@
 import { createSignal, For, onMount, Show } from 'solid-js';
-import { InlineNotification, Loading, NumberInput, RadioButton, RadioButtonGroup, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Toggle } from '@/carbon';
+import { InlineNotification, NumberInput, RadioButton, RadioButtonGroup, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Toggle } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
+import { TableSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
 
 // LXC hosts: which servers customers can order on, their order in the picker and how full they are.
 // Changes apply to the LXC portal within about 30 seconds (admin-data-tools function).
@@ -61,10 +63,11 @@ export function LxcHostsPanel(props: { onNotice: (message: string) => void; onEr
 
   const locked = () => busy() || !canWrite();
   return (
-    <Show when={hosts()} fallback={<Loading small withOverlay={false} description="Loading hosts" />}>
+    <Show when={hosts()} fallback={<TableSkeleton columns={6} label="Loading hosts" />}>
       {(list) => (
         <>
           <InlineNotification kind="info" lowContrast hideCloseButton title="Orders never move to another host" subtitle="Customers pick a host when ordering. The default host is preselected. A host in maintenance cannot be chosen; a disabled host is hidden." />
+          <div class="admin-panel-tools"><Refresh part="admin_lxc_hosts" label="LXC hosts" onRefresh={load} /></div>
           <Show when={list().length} fallback={<InlineNotification kind="info" lowContrast hideCloseButton title="No LXC hosts found" />}>
             <TableContainer>
               <Table aria-label="LXC hosts">

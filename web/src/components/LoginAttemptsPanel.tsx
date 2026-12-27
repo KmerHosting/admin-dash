@@ -1,11 +1,12 @@
 import { createSignal, For, onMount, Show } from 'solid-js';
-import { Button, Column, Grid, InlineNotification, Layer, Loading, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextInput, Tile } from '@/carbon';
-import { Renew } from '@/carbon';
+import { Button, Column, Grid, InlineNotification, Layer, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextInput, Tile } from '@/carbon';
 import { loginAttemptsRows, loginAttemptsSummary, type LoginAttemptFilters, type LoginBucket, type LoginSummary } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
 import { CarbonBarChart, CarbonLineChart } from './CarbonDataVisualization';
 import { SectionHeading } from './AdminShell';
 import { StatusDot } from './StatusDot';
+import { TableSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
 
 // Login attempts (KmerHosting/kmerhosting-supabase#44): SSH, mail, databases and the LXC panel come
 // from the per-host collectors as hourly counters; Dashboard and Admin Console sign-ins one by one.
@@ -111,11 +112,12 @@ export function LoginAttemptsPanel(props: { onError: (message: string) => void }
         <Select id="login-entry" size="sm" labelText="Entry path" value={entry()} options={entryOptions()} onChange={(event) => setEntry(event.currentTarget.value)} />
         <Select id="login-result" size="sm" labelText="Result" value={result()} options={RESULTS} onChange={(event) => setResult(event.currentTarget.value)} />
         <TextInput id="login-country" size="sm" labelText="Country (ISO code)" placeholder="CM" maxLength={2} value={country()} onInput={(event) => setCountry(event.currentTarget.value)} />
-        <Button type="submit" size="sm" renderIcon={Renew} disabled={loading()}>Apply</Button>
+        <Button type="submit" size="sm" disabled={loading()}>Apply</Button>
+        <Refresh part="/admin/security/logins" label="login attempts" onRefresh={load} />
         <Button kind="tertiary" size="sm" disabled={exporting() || !summary()?.totals.attempts} onClick={() => void exportCsv()}>{exporting() ? 'Exporting...' : 'Export CSV'}</Button>
       </form>
 
-      <Show when={summary()} fallback={<Loading small withOverlay={false} description="Loading login attempts" />}>
+      <Show when={summary()} fallback={<TableSkeleton columns={5} label="Loading login attempts" />}>
         {(data) => (
           <Grid class="home admin-overview">
             <For each={[

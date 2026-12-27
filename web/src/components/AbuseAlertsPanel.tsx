@@ -1,11 +1,13 @@
 import { createEffect, createMemo, createSignal, For, on, onMount, Show } from 'solid-js';
-import { Button, InlineNotification, Loading, Modal, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextArea, TextInput } from '@/carbon';
+import { Button, InlineNotification, Modal, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextArea, TextInput } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
 import { needsNote, nextStatuses, severityTone, signalLabel, SIGNAL_LABELS, SIGNAL_UNITS, STATUS_LABELS, statusTone, type AbuseStatus } from '@/lib/abuse';
 import { useCanWrite } from '@/lib/permissions';
 import { CarbonThresholdChart } from './CarbonDataVisualization';
 import { LxcActionDialog, LxcLiveChecks, LxcLogsModal, LxcState, LxcTerminalModal, type LxcAction, type LxcTarget } from './LxcServerTools';
 import { StatusDot } from './StatusDot';
+import { TableSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
 
 // Abuse / suspicious-traffic alerts raised by ops/abuse-analyzer on the LXC hosts. Alerts never
 // act by themselves and nothing reaches the customer unless the admin sends a notice. The admin
@@ -72,7 +74,7 @@ export function AbuseAlertsPanel(props: { onNotice: (message: string) => void; o
   };
 
   return (
-    <Show when={alerts()} fallback={<Loading small withOverlay={false} description="Loading abuse alerts" />}>
+    <Show when={alerts()} fallback={<TableSkeleton columns={6} label="Loading abuse alerts" />}>
       {(list) => (
         <Show when={selected()} fallback={
           <>
@@ -82,7 +84,7 @@ export function AbuseAlertsPanel(props: { onNotice: (message: string) => void; o
               <Select id="abuse-severity" labelText="Severity" size="md" value={severity()} options={[{ value: '', text: 'All' }, { value: 'critical', text: 'Critical' }, { value: 'warning', text: 'Warning' }, { value: 'info', text: 'Info' }]} onChange={filter(setSeverity)} />
               <Select id="abuse-signal" labelText="Signal" size="md" value={signal()} options={[{ value: '', text: 'All signals' }, ...Object.entries(SIGNAL_LABELS).map(([value, text]) => ({ value, text }))]} onChange={filter(setSignal)} />
               <Select id="abuse-host" labelText="Host" size="md" value={host()} options={[{ value: '', text: 'All hosts' }, ...hosts().map((h) => ({ value: h, text: h }))]} onChange={filter(setHost)} />
-              <Button kind="tertiary" size="md" onClick={() => void load()}>Refresh</Button>
+              <Refresh part="admin_abuse_alerts" label="abuse alerts" onRefresh={load} />
             </div>
             <Show when={list().length} fallback={<InlineNotification kind="success" lowContrast hideCloseButton title="No alert matches" />}>
               <TableContainer>

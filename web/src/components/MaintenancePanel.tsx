@@ -1,7 +1,10 @@
 import { createSignal, For, onMount, Show } from 'solid-js';
-import { Button, InlineNotification, Layer, Loading, Save, Tag, TextArea, TextInput, Toggle } from '@/carbon';
+import { Button, InlineNotification, Layer, Save, TextArea, TextInput, Toggle } from '@/carbon';
 import { useCanWrite } from '@/lib/permissions';
 import { platformStatus, setPlatformStatus, type PlatformTarget, type PlatformTargetState } from '@/lib/api';
+import { CardsSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
+import { State } from './StatusDot';
 
 const targets: { key: PlatformTarget; title: string; address: string; effect: string }[] = [
   { key: 'website', title: 'Website', address: 'kmerhosting.com', effect: 'Every page answers HTTP 503 with the maintenance screen.' },
@@ -34,9 +37,8 @@ export function MaintenancePanel(props: { onNotice: (message: string) => void; o
     setDrafts({ website: draftOf(next.website), dash: draftOf(next.dash), lxc: draftOf(next.lxc) });
   };
 
-  onMount(() => {
-    platformStatus().then((payload) => apply(payload.targets)).catch((reason) => props.onError(reason instanceof Error ? reason.message : 'Unable to load the platform status.'));
-  });
+  const load = () => platformStatus().then((payload) => apply(payload.targets)).catch((reason) => props.onError(reason instanceof Error ? reason.message : 'Unable to load the platform status.'));
+  onMount(() => { void load(); });
 
   const update = (target: PlatformTarget, patch: Partial<Draft>) => setDrafts((current) => current ? { ...current, [target]: { ...current[target], ...patch } } : current);
 
@@ -60,9 +62,10 @@ export function MaintenancePanel(props: { onNotice: (message: string) => void; o
   };
 
   return (
-    <Show when={saved() && drafts()} fallback={<Loading description="Loading platform status" withOverlay={false} small />}>
+    <Show when={saved() && drafts()} fallback={<CardsSkeleton label="Loading platform status" />}>
       <div class="admin-maintenance">
         <InlineNotification kind="info" lowContrast hideCloseButton title="How it works" subtitle="Switch a platform to maintenance, optionally say why and when it will be back, then save. Without a reason or an end time, visitors read a short default message and “We will be back soon”." />
+        <div class="admin-panel-tools"><Refresh part="platform-status" label="the platform status" onRefresh={load} /></div>
         <div class="admin-maintenance__grid">
           <For each={targets}>
             {(target) => {
@@ -73,7 +76,7 @@ export function MaintenancePanel(props: { onNotice: (message: string) => void; o
                 <Layer withBackground class="admin-maintenance__card">
                   <div class="admin-maintenance__head">
                     <div><h2>{target.title}</h2><p>{target.address}</p></div>
-                    <Tag type={live().maintenance ? 'red' : 'green'}>{live().maintenance ? 'In maintenance' : 'Online'}</Tag>
+                    <State type={live().maintenance ? 'red' : 'green'}>{live().maintenance ? 'In maintenance' : 'Online'}</State>
                   </div>
                   <p class="admin-maintenance__effect">{target.effect}</p>
                   <Toggle id={`maintenance-${target.key}`} labelText="Maintenance mode" labelA="Off" labelB="On" toggled={draft().maintenance} readOnly={!canWrite()} disabled={!canWrite()} onToggle={(checked) => update(target.key, { maintenance: checked })} />

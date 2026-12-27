@@ -17,7 +17,6 @@ import {
   Logout,
   Receipt,
   Renew,
-  SkeletonText,
   TabPanel,
   Table,
   TableBody,
@@ -46,6 +45,9 @@ import { AffiliatePayoutsTab, type PayoutRequest } from './AffiliatePayoutsTab';
 import { CarbonBarChart, CarbonDonutChart, CarbonLineChart } from './CarbonDataVisualization';
 import { SectionHeading } from './AdminShell';
 import { SupportRatingMark, SupportThreadModal, supportStatusLabel, supportStatusTag } from './SupportThread';
+import { State } from './StatusDot';
+import { Refresh } from './Refresh';
+import { OverviewSkeleton, TableSkeleton } from './Skeletons';
 
 function date(value: string | null | undefined, withTime = true) {
   if (!value) return '—';
@@ -74,10 +76,14 @@ function label(value: string) {
   return value.replaceAll('_', ' ').replace(/^./, (character) => character.toUpperCase());
 }
 
+/** The parts of the overview that can be read alone. */
+export type OverviewPart = 'figures' | 'signups' | 'topups' | 'services';
+
 export function OperationsOverview(props: {
   data: AdminOverviewResponse | null;
   loading: boolean;
-  onRefresh: () => void;
+  onRefresh: () => unknown;
+  onRefreshPart: (part: OverviewPart) => unknown;
   onCreateCustomer?: () => void;
   onNavigate: (section: string) => void;
 }) {
@@ -86,7 +92,7 @@ export function OperationsOverview(props: {
       when={props.data}
       fallback={
         <Show when={props.loading} fallback={<InlineNotification kind="error" lowContrast hideCloseButton title="Operations overview unavailable" />}>
-          <Layer withBackground class="dash-section" aria-busy="true"><SkeletonText heading width="30%" /><SkeletonText paragraph lineCount={4} /></Layer>
+          <OverviewSkeleton />
         </Show>
       }
     >
@@ -116,6 +122,7 @@ export function OperationsOverview(props: {
           { label: 'Referral liability', hint: `${overview().activeAffiliates} active referrer${overview().activeAffiliates === 1 ? '' : 's'}`, value: usd(overview().affiliateLiabilityUsd), section: 'referrals' },
         ];
 
+        const part = (name: OverviewPart, label: string) => <Refresh part={`/admin/overview#${name}`} label={label} hideTime onRefresh={() => props.onRefreshPart(name)} />;
         return (
           <Grid class="home admin-overview">
             <Column sm={4} md={8} lg={16} class="home-cell">
@@ -126,7 +133,7 @@ export function OperationsOverview(props: {
                 </div>
                 <div class="home-hero__actions">
                   <Show when={props.onCreateCustomer}>{(create) => <Button size="sm" renderIcon={Add} onClick={() => create()()}>Create customer</Button>}</Show>
-                  <Button size="sm" kind="tertiary" renderIcon={Renew} onClick={() => props.onRefresh()}>Refresh</Button>
+                  <Refresh part="/admin/overview" label="the whole overview" onRefresh={() => props.onRefresh()} />
                 </div>
               </div>
             </Column>
@@ -149,19 +156,20 @@ export function OperationsOverview(props: {
             {/* Like the dash home: the figures in a panel of charts, and the short lists on the side. */}
             <Column sm={4} md={8} lg={10} class="home-cell">
               <Layer withBackground class="dash-section home-panel">
-                <SectionHeading title="Platform activity" description="Registrations, payments and the service inventory, from the live central database." action={<Button kind="ghost" size="sm" renderIcon={Renew} onClick={() => props.onRefresh()}>Refresh</Button>} />
+                <SectionHeading title="Platform activity" description="Registrations, payments and the service inventory, from the live central database." />
                 <div class="home-charts">
                   <div class="home-charts__grid">
-                    <CarbonLineChart wide title="New customers" description="Registrations during the last 14 days." items={data().charts.signups} />
-                    <CarbonLineChart wide title="Completed top-ups" description="USD account-credit payments completed." items={data().charts.topups.map((item) => ({ label: item.label, value: item.valueUsd }))} valueFormatter={usd} />
-                    <CarbonDonutChart title="Services by type" description="Current service inventory." items={data().charts.servicesByType.map((item) => ({ label: label(item.label), value: item.value }))} centerLabel="Services" centerValue={overview().services} />
-                    <CarbonBarChart title="Needs attention" description="Signals that may require a review." items={attention().map((item) => ({ label: item.label, value: item.value }))} />
+                    <CarbonLineChart wide action={part('signups', 'new customers')} title="New customers" description="Registrations during the last 14 days." items={data().charts.signups} />
+                    <CarbonLineChart wide action={part('topups', 'completed top-ups')} title="Completed top-ups" description="USD account-credit payments completed." items={data().charts.topups.map((item) => ({ label: item.label, value: item.valueUsd }))} valueFormatter={usd} />
+                    <CarbonDonutChart action={part('services', 'services by type')} title="Services by type" description="Current service inventory." items={data().charts.servicesByType.map((item) => ({ label: label(item.label), value: item.value }))} centerLabel="Services" centerValue={overview().services} />
+                    <CarbonBarChart action={part('figures', 'the figures')} title="Needs attention" description="Signals that may require a review." items={attention().map((item) => ({ label: item.label, value: item.value }))} />
                   </div>
                 </div>
               </Layer>
             </Column>
             <Column sm={4} md={8} lg={6} class="home-cell home-side-column">
               <Layer withBackground class="dash-section home-side">
+                <div class="admin-side-refresh">{part('figures', 'needs attention')}</div>
                 <ContainedList label="Needs attention" kind="disclosed" class="home-list">
                   <For each={attention()}>
                     {(item) => (
@@ -174,6 +182,7 @@ export function OperationsOverview(props: {
                 <Button kind="ghost" size="sm" renderIcon={Warning} onClick={() => props.onNavigate('paymentsHealth')}>Payments health</Button>
               </Layer>
               <Layer withBackground class="dash-section home-side">
+                <div class="admin-side-refresh">{part('figures', 'balances')}</div>
                 <ContainedList label="Balances" kind="disclosed" class="home-list">
                   <For each={balances()}>
                     {(item) => (
@@ -207,7 +216,7 @@ export function PaymentsPanel(props: { payments: AdminPayment[] }) {
                 <TableCell><strong>{item.customerEmail || 'Unlinked'}</strong><Show when={item.customerName}><br /><small>{item.customerName}</small></Show></TableCell>
                 <TableCell>{usdMicros(item.requested_usd_micros)}<br /><small>{Number(item.amount_xaf || 0).toLocaleString()} XAF</small></TableCell>
                 <TableCell>{item.gateway || '—'}</TableCell><TableCell>{item.payment_method || '—'}</TableCell>
-                <TableCell><Tag size="sm" type={statusType(item.status)}>{item.status}</Tag><Show when={item.failure_reason}><br /><small>{item.failure_reason}</small></Show></TableCell>
+                <TableCell><State type={statusType(item.status)}>{item.status}</State><Show when={item.failure_reason}><br /><small>{item.failure_reason}</small></Show></TableCell>
                 <TableCell><small>{item.invoice_id || item.transaction_uuid || item.id}</small></TableCell>
               </TableRow>
             )}
@@ -236,7 +245,7 @@ export function SupportPanel(props: { tickets: AdminSupportTicket[]; onChanged: 
                   <TableCell><strong>{item.subject}</strong><br /><small>{item.reference || item.id.slice(0, 8)} · {item.message.slice(0, 120)}{item.message.length > 120 ? '…' : ''}</small></TableCell>
                   <TableCell>{item.recipient}</TableCell>
                   <TableCell>
-                    <Tag size="sm" type={supportStatusTag(item.status)}>{supportStatusLabel(item.status)}</Tag>
+                    <State type={supportStatusTag(item.status)}>{supportStatusLabel(item.status)}</State>
                     <Show when={item.last_error}><br /><small>{item.last_error}</small></Show>
                     <Show when={item.customer_rating}>{(rating) => <SupportRatingMark rating={rating()} comment={item.customer_rating_comment} />}</Show>
                   </TableCell>
@@ -283,8 +292,8 @@ function ReferralPayouts(props: { onNotice: (message: string) => void; onError: 
 
   const names = new Map<string, { name: string; code: string; email: string }>();
   return (
-    <Show when={payouts()} fallback={<SkeletonText paragraph lineCount={3} />}>
-      {(list) => <AffiliatePayoutsTab program="referral" payouts={list()} names={names} canWrite={canWrite()} run={run} />}
+    <Show when={payouts()} fallback={<TableSkeleton columns={6} rows={3} label="Loading the payouts" />}>
+      {(list) => <><div class="admin-panel-tools"><Refresh part="admin_payouts" label="payouts" onRefresh={load} /></div><AffiliatePayoutsTab program="referral" payouts={list()} names={names} canWrite={canWrite()} run={run} /></>}
     </Show>
   );
 }
@@ -305,7 +314,7 @@ export function ReferralsPanel(props: { affiliates: AdminAffiliate[]; onNotice: 
                     <TableCell><strong>{item.customerEmail || item.user_id}</strong><Show when={item.customerName}><br /><small>{item.customerName}</small></Show></TableCell>
                     <TableCell>{item.referral_code}</TableCell><TableCell>{(Number(item.commission_bps || 0) / 100).toFixed(2)}%</TableCell>
                     <TableCell>{item.referrals}</TableCell><TableCell>{usdMicros(item.pendingMicros)}</TableCell><TableCell>{usdMicros(item.availableMicros)}</TableCell><TableCell>{usdMicros(item.paidMicros)}</TableCell>
-                    <TableCell><Tag size="sm" type={statusType(item.status)}>{item.status}</Tag></TableCell>
+                    <TableCell><State type={statusType(item.status)}>{item.status}</State></TableCell>
                   </TableRow>
                 )}
               </For>
@@ -333,7 +342,7 @@ export function EventsPanel(props: { events: AdminProductEvent[] }) {
               <TableRow>
                 <TableCell>{date(item.occurred_at)}</TableCell><TableCell>{item.customerEmail || 'Unlinked'}</TableCell><TableCell>{item.product}</TableCell>
                 <TableCell><strong>{item.title}</strong><br /><small>{label(item.event_type)}</small></TableCell><TableCell><small>{item.message}</small></TableCell>
-                <TableCell><Tag size="sm" type={statusType(item.severity)}>{item.severity}</Tag></TableCell>
+                <TableCell><State type={statusType(item.severity)}>{item.severity}</State></TableCell>
               </TableRow>
             )}
           </For>

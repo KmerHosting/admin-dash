@@ -1,8 +1,10 @@
 import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
-import { Button, InlineNotification, Loading, Search, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@/carbon';
+import { Button, InlineNotification, Search, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
 import { actionsFor, LxcActionDialog, LxcLogsModal, LxcState, LxcTerminalModal, type LxcAction, type LxcTarget } from './LxcServerTools';
+import { TableSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
 
 // Every customer LXC server on every host, with its owner. Admins can start, stop, restart,
 // freeze/unfreeze, open a root terminal and read the logs. No delete or reinstall here.
@@ -65,7 +67,7 @@ export function LxcServersPanel(props: { onNotice: (message: string) => void; on
   const filter = (set: (value: string) => void) => (event: Event & { currentTarget: HTMLSelectElement }) => { set(event.currentTarget.value); void load(); };
 
   return (
-    <Show when={data()} fallback={<Loading small withOverlay={false} description="Loading LXC servers" />}>
+    <Show when={data()} fallback={<TableSkeleton columns={7} label="Loading LXC servers" />}>
       {(d) => (
         <>
           <div class="admin-filters lxc-filters">
@@ -73,7 +75,7 @@ export function LxcServersPanel(props: { onNotice: (message: string) => void; on
             <Select id="lxc-filter-host" labelText="Host" size="md" value={host()} options={[{ value: '', text: 'All hosts' }, ...d().hosts.map((h) => ({ value: h.id, text: h.name }))]} onChange={filter(setHost)} />
             <Select id="lxc-filter-state" labelText="State" size="md" value={state()} options={[{ value: '', text: 'All states' }, ...STATES.map((s) => ({ value: s, text: s.charAt(0).toUpperCase() + s.slice(1) }))]} onChange={filter(setState)} />
             <Select id="lxc-filter-plan" labelText="Plan" size="md" value={plan()} options={[{ value: '', text: 'All plans' }, ...d().plans.map((p) => ({ value: p.code, text: p.name }))]} onChange={filter(setPlan)} />
-            <Button kind="tertiary" size="md" onClick={() => void load()}>Refresh</Button>
+            <Refresh part="admin_lxc_servers" label="LXC servers" onRefresh={load} />
           </div>
           <p class="table-secondary">{visible().length} of {d().servers.length} servers</p>
           <Show when={visible().length} fallback={<InlineNotification kind="info" lowContrast hideCloseButton title="No LXC server matches" />}>

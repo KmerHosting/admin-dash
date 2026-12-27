@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, on, onMount, Show } from 'solid-js';
-import { Button, Checkbox, InlineNotification, Loading, Search, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/carbon';
+import { Button, Checkbox, InlineNotification, Search, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
 import {
   canInvite, capacityWarning, clearInviteResult, filterWaitlist, hostLoadText, invitedWithoutEmail, inviteProgress, inviteResult, LEVEL_LABELS, LEVEL_TONES, startInvites, STATE_LABELS, STATE_TONES,
@@ -9,6 +9,8 @@ import { useCanWrite } from '@/lib/permissions';
 import { useConfirm } from './ConfirmDialog';
 import { TruncationNotice } from './ListTools';
 import { StatusDot } from './StatusDot';
+import { TableSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
 
 // Customers waiting for a Free VPS, first come first. "Allow order" invites them for 7 days (email and
 // dashboard notification). There is no limit, only a warning when the servers are loaded.
@@ -164,7 +166,7 @@ export function FreeVpsWaitlistPanel(props: { onNotice: (message: string) => voi
           );
         }}
       </Show>
-      <Show when={data()} fallback={<Loading small withOverlay={false} description="Loading the waitlist" />}>
+      <Show when={data()} fallback={<TableSkeleton columns={5} label="Loading the waitlist" />}>
         {(list) => (
           <Show when={list().entries.length} fallback={<InlineNotification kind="info" lowContrast hideCloseButton title="Nobody is on the waitlist" />}>
             <TruncationNotice loaded={list().entries.length} total={list().total} limit={SERVER_LIMIT} />
@@ -174,7 +176,7 @@ export function FreeVpsWaitlistPanel(props: { onNotice: (message: string) => voi
                 id="free-vps-state" size="md" labelText="Status" value={state()} onChange={(event) => { setState(event.currentTarget.value); setPage(1); }}
                 options={[{ value: '', text: `All (${list().entries.length})` }, ...(Object.keys(STATE_LABELS) as WaitlistState[]).map((value) => ({ value, text: `${STATE_LABELS[value]} (${counts()[value] || 0})` }))]}
               />
-              <Button kind="tertiary" size="md" disabled={disabled()} onClick={() => void once(async () => { await load(); })}>Refresh</Button>
+              <Refresh part="admin_free_vps_waitlist" label="the waitlist" onRefresh={() => once(async () => { await load(); })} />
             </div>
             <Show when={canWrite()}>
               <div class="free-vps-selection">

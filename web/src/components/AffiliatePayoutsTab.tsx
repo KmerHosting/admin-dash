@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
-import { Button, Modal, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag, TextArea, TextInput } from '@/carbon';
+import { Button, Modal, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextArea, TextInput } from '@/carbon';
 import { affiliateProgramRequest } from '@/lib/api';
+import { State } from './StatusDot';
 
 // Payout requests of affiliates (dash repo, affiliate-program function, admin_payout_update).
 export type PayoutRequest = {
@@ -78,7 +79,7 @@ export function AffiliatePayoutsTab(props: {
                       <TableCell><strong>{usd(item.amount_usd_micros)}</strong></TableCell>
                       <TableCell>{KIND[item.method_kind] || item.method_kind}: {item.method_label}<br /><small class="admin-partners__message">{item.method_details}</small></TableCell>
                       <TableCell>
-                        <Tag size="sm" type={TAG[item.status] || 'blue'}>{item.status.charAt(0).toUpperCase() + item.status.slice(1)}</Tag>
+                        <State type={TAG[item.status] || 'blue'}>{item.status.charAt(0).toUpperCase() + item.status.slice(1)}</State>
                         <Show when={item.payout_reference}><br /><small>{item.payout_reference}</small></Show>
                       </TableCell>
                       <TableCell>

@@ -1,10 +1,13 @@
 import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
-import { Button, Download, InlineNotification, Loading, Modal, NumberInput, Renew, Select, TabPanel, Tabs, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag, TextArea, TextInput, View } from '@/carbon';
+import { Button, Download, InlineNotification, Modal, NumberInput, Select, TabPanel, Tabs, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextArea, TextInput, View } from '@/carbon';
 import { affiliateProgramRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
 import { downloadCsv } from '@/lib/csv';
 import { useConfirm } from './ConfirmDialog';
 import { AffiliatePayoutsTab, type PayoutRequest } from './AffiliatePayoutsTab';
+import { TableSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
+import { State } from './StatusDot';
 
 // Affiliate program for promoters (bloggers, creators, communities): dash repo, affiliate-program function.
 // Applications from kmerhosting.com/affiliates/apply -> approval creates the affiliate account (code, rate)
@@ -142,7 +145,7 @@ export function AffiliateProgramPanel(props: { onNotice: (message: string) => vo
     }));
 
   return (
-    <Show when={!(loading() && !data())} fallback={<Loading description="Loading the affiliate program" withOverlay={false} />}>
+    <Show when={!(loading() && !data())} fallback={<TableSkeleton columns={6} label="Loading the affiliate program" />}>
       <Show when={data()}>
         {(overview) => (
           <div class="admin-offers admin-partners">
@@ -165,7 +168,7 @@ export function AffiliateProgramPanel(props: { onNotice: (message: string) => vo
                   <p>Applications from kmerhosting.com/affiliates/apply. Approving creates the affiliate account and emails the applicant.</p>
                   <div class="admin-offers__actions">
                     <Select id="affiliate-status-filter" size="sm" labelText="Show" hideLabel value={statusFilter()} options={APPLICATION_FILTERS} onChange={(event) => setStatusFilter(event.currentTarget.value)} />
-                    <Button kind="ghost" size="sm" renderIcon={Renew} onClick={() => void load()}>Refresh</Button>
+                    <Refresh part="affiliate-program:admin_overview" label="affiliates" onRefresh={load} />
                   </div>
                 </div>
                 <Show when={applications().length} fallback={<p class="admin-empty">No application here yet.</p>}>
@@ -180,7 +183,7 @@ export function AffiliateProgramPanel(props: { onNotice: (message: string) => vo
                               <TableCell><strong>{application.name}</strong><br /><small>{application.email}{application.country ? `, ${application.country}` : ''}</small></TableCell>
                               <TableCell>{application.channel || '—'}</TableCell>
                               <TableCell>{application.audience || '—'}</TableCell>
-                              <TableCell><Tag size="sm" type={STATUS_TAG[application.status] || 'gray'}>{statusLabel(application.status)}</Tag></TableCell>
+                              <TableCell><State type={STATUS_TAG[application.status] || 'gray'}>{statusLabel(application.status)}</State></TableCell>
                               <TableCell><Button kind="ghost" size="sm" renderIcon={View} onClick={() => { setViewing(application); setNote(application.note || ''); }}>Open</Button></TableCell>
                             </TableRow>
                           )}
@@ -206,7 +209,7 @@ export function AffiliateProgramPanel(props: { onNotice: (message: string) => vo
                               <TableCell>{usd(affiliate.pendingMicros)}</TableCell>
                               <TableCell>{usd(affiliate.approvedMicros)}</TableCell>
                               <TableCell>{usd(affiliate.paidMicros)}</TableCell>
-                              <TableCell><Tag size="sm" type={STATUS_TAG[affiliate.status] || 'gray'}>{statusLabel(affiliate.status)}</Tag></TableCell>
+                              <TableCell><State type={STATUS_TAG[affiliate.status] || 'gray'}>{statusLabel(affiliate.status)}</State></TableCell>
                               <TableCell>
                                 <Show when={canWrite()}>
                                   <div class="admin-offers__actions">
@@ -252,7 +255,7 @@ export function AffiliateProgramPanel(props: { onNotice: (message: string) => vo
                                 <TableCell>{item.source_product}</TableCell>
                                 <TableCell>{usd(item.gross_usd_micros)}</TableCell>
                                 <TableCell><strong>{usd(item.commission_usd_micros)}</strong></TableCell>
-                                <TableCell><Tag size="sm" type={STATUS_TAG[item.status] || 'gray'}>{statusLabel(item.status)}</Tag><Show when={item.paid_at}><br /><small>{formatDate(item.paid_at)}</small></Show></TableCell>
+                                <TableCell><State type={STATUS_TAG[item.status] || 'gray'}>{statusLabel(item.status)}</State><Show when={item.paid_at}><br /><small>{formatDate(item.paid_at)}</small></Show></TableCell>
                                 <TableCell>
                                   <Show when={canWrite()}>
                                     <div class="admin-offers__actions">
@@ -299,7 +302,7 @@ export function AffiliateProgramPanel(props: { onNotice: (message: string) => vo
                       <div><dt>Website</dt><dd><Show when={current().website} fallback="—">{(website) => <a href={website()} target="_blank" rel="noreferrer">{website()}</a>}</Show></dd></div>
                       <div><dt>Channel</dt><dd>{current().channel || '—'}</dd></div>
                       <div><dt>Audience</dt><dd>{current().audience || '—'}</dd></div>
-                      <div><dt>Status</dt><dd><Tag size="sm" type={STATUS_TAG[current().status] || 'gray'}>{statusLabel(current().status)}</Tag></dd></div>
+                      <div><dt>Status</dt><dd><State type={STATUS_TAG[current().status] || 'gray'}>{statusLabel(current().status)}</State></dd></div>
                       <div class="admin-partners__wide"><dt>How they plan to promote KmerHosting</dt><dd class="admin-partners__message">{current().plan || '—'}</dd></div>
                     </dl>
                     <Show when={canWrite()}><TextArea id="affiliate-note" labelText="Internal note" value={note()} onInput={(event) => setNote(event.currentTarget.value)} rows={3} /></Show>

@@ -1,9 +1,11 @@
 import { createEffect, createSignal, For, on, Show } from 'solid-js';
-import { Button, Loading, Modal, Renew, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextInput } from '@/carbon';
+import { Button, Modal, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextInput } from '@/carbon';
 import { partnerProgramRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
 import { useConfirm } from './ConfirmDialog';
 import { StatusDot } from './StatusDot';
+import { TableSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
 
 // Reseller orders (partner-program function: admin_reseller_orders, _activate, _cancel, _suspend,
 // _reactivate, _end). An order stays pending, with its net amount held, until the admin puts the
@@ -124,14 +126,14 @@ export function ResellerOrdersTab(props: { onNotice: (message: string) => void; 
   };
 
   return (
-    <Show when={orders()} fallback={<Loading description="Loading reseller orders" withOverlay={false} />}>
+    <Show when={orders()} fallback={<TableSkeleton columns={6} label="Loading reseller orders" />}>
       {(list) => (
         <>
           <div class="admin-offers__toolbar">
             <p>Orders placed by partners. A pending order holds its net amount; the partner is debited when you activate it.</p>
             <div class="admin-offers__actions">
               <Select id="reseller-order-filter" size="sm" labelText="Show" hideLabel value={filter()} options={FILTERS} onChange={(event) => setFilter(event.currentTarget.value)} />
-              <Button kind="ghost" size="sm" renderIcon={Renew} onClick={() => void load(filter())}>Refresh</Button>
+              <Refresh part="admin_reseller_orders" label="reseller orders" onRefresh={() => load(filter())} />
             </div>
           </div>
           <Show when={list().length} fallback={<p class="admin-empty">No reseller order here.</p>}>

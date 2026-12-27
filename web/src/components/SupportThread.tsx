@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, on, onCleanup, Show } from 'solid-js';
+import { createEffect, createSignal, For, on, Show } from 'solid-js';
 import {
   Button,
   ComposedModal,
@@ -8,13 +8,14 @@ import {
   ModalFooter,
   ModalHeader,
   Select,
-  SkeletonText,
-  Tag,
   TextArea,
   ThumbsDownFilled,
   ThumbsUpFilled,
 } from '@/carbon';
 import { authRequest } from '@/lib/api';
+import { Refresh } from './Refresh';
+import { State } from './StatusDot';
+import { LinesSkeleton } from './Skeletons';
 
 export const supportStatuses = [
   ['open', 'Open'],
@@ -79,14 +80,10 @@ export function SupportThreadModal(props: {
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
 
-  createEffect(on(() => props.ticketId, (ticketId) => {
-    if (!ticketId) return;
-    let active = true;
-    authRequest<Thread>('/admin/support/view', { ticketId })
-      .then((response) => { if (active) setThread(response); })
-      .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : 'Unable to load this request.'); });
-    onCleanup(() => { active = false; });
-  }));
+  const load = (ticketId: string) => authRequest<Thread>('/admin/support/view', { ticketId })
+    .then((response) => { if (props.ticketId === ticketId) setThread(response); })
+    .catch((cause) => { if (props.ticketId === ticketId) setError(cause instanceof Error ? cause.message : 'Unable to load this request.'); });
+  createEffect(on(() => props.ticketId, (ticketId) => { if (ticketId) void load(ticketId); }));
 
   const close = () => {
     setThread(null);
@@ -132,12 +129,13 @@ export function SupportThreadModal(props: {
         <Show when={error()}>
           <InlineNotification kind="error" lowContrast title="Support" subtitle={error()} onClose={() => setError(null)} />
         </Show>
-        <Show when={thread()} fallback={<SkeletonText paragraph lineCount={6} />}>
+        <Show when={thread()} fallback={<LinesSkeleton lines={6} label="Loading the conversation" />}>
           {(current) => (
             <>
               <p class="table-secondary">{current().ticket.reference} · {current().ticket.department} · {props.customer}</p>
               <div class="admin-support-thread__status">
-                <Tag type={supportStatusTag(current().ticket.status)}>{supportStatusLabel(current().ticket.status)}</Tag>
+                <State type={supportStatusTag(current().ticket.status)}>{supportStatusLabel(current().ticket.status)}</State>
+                <Refresh part="/admin/support/view" label="this conversation" onRefresh={() => props.ticketId && load(props.ticketId)} />
                 <Select
                   id="admin-support-status"
                   size="sm"

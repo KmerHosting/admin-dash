@@ -1,7 +1,10 @@
 import { createSignal, For, onMount, Show } from 'solid-js';
-import { Add, Button, Edit, InlineNotification, Loading, Modal, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag, TextArea, TextInput, TrashCan } from '@/carbon';
+import { Add, Button, Edit, InlineNotification, Modal, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextArea, TextInput, TrashCan } from '@/carbon';
 import { customOffersRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
+import { TableSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
+import { State } from './StatusDot';
 
 // LXC plans built for one customer (dash repo: lxc_custom_offers and the dashboard-lxc-offers
 // function). The customer sees the offer under "Custom plan" in the Dashboard and orders it once.
@@ -28,10 +31,10 @@ function toLocalInput(iso: string | null) {
 
 function OfferState(props: { offer: Offer }) {
   return (
-    <Show when={!props.offer.ordered} fallback={<Tag type="green">Ordered</Tag>}>
-      <Show when={props.offer.status !== 'withdrawn'} fallback={<Tag type="gray">Withdrawn</Tag>}>
-        <Show when={!(props.offer.expiresAt && Date.parse(props.offer.expiresAt) <= Date.now())} fallback={<Tag type="warm-gray">Expired</Tag>}>
-          <Tag type="blue">Waiting for order</Tag>
+    <Show when={!props.offer.ordered} fallback={<State type="green">Ordered</State>}>
+      <Show when={props.offer.status !== 'withdrawn'} fallback={<State type="gray">Withdrawn</State>}>
+        <Show when={!(props.offer.expiresAt && Date.parse(props.offer.expiresAt) <= Date.now())} fallback={<State type="warm-gray">Expired</State>}>
+          <State type="blue">Waiting for order</State>
         </Show>
       </Show>
     </Show>
@@ -46,14 +49,13 @@ export function CustomPlansPanel(props: { onNotice: (message: string) => void; o
   const [saving, setSaving] = createSignal(false);
   const [formError, setFormError] = createSignal('');
 
-  onMount(() => {
-    customOffersRequest<Response>({ action: 'list' })
-      .then(setData)
-      .catch((error) => {
-        setData({ offers: [], capacity: null });
-        props.onError(error instanceof Error ? error.message : 'Unable to load the custom plans.');
-      });
-  });
+  const load = () => customOffersRequest<Response>({ action: 'list' })
+    .then(setData)
+    .catch((error) => {
+      setData((current) => current ?? { offers: [], capacity: null });
+      props.onError(error instanceof Error ? error.message : 'Unable to load the custom plans.');
+    });
+  onMount(() => { void load(); });
 
   const open = (next: Draft) => { setFormError(''); setDraft(next); };
   const edit = (offer: Offer) => open({
@@ -114,7 +116,7 @@ export function CustomPlansPanel(props: { onNotice: (message: string) => void; o
   );
 
   return (
-    <Show when={data()} fallback={<Loading description="Loading custom plans" withOverlay={false} />}>
+    <Show when={data()} fallback={<TableSkeleton columns={6} label="Loading custom plans" />}>
       {(current) => (
         <>
           <div class="admin-offers__toolbar">
@@ -122,7 +124,7 @@ export function CustomPlansPanel(props: { onNotice: (message: string) => void; o
               An LXC server built for one customer. They order it from their Dashboard and pay from account credit.
               {room() ? ` Room left on the server host: ${room()!.diskGb} GB storage, ${Math.floor(room()!.ramMb / 1024)} GB RAM, ${room()!.vcpu} vCPU.` : ''}
             </p>
-            <Show when={canWrite()}><Button size="sm" renderIcon={Add} onClick={() => open(emptyDraft)}>New custom plan</Button></Show>
+            <div class="admin-offers__actions"><Refresh part="dashboard-lxc-offers:list" label="custom plans" onRefresh={load} /><Show when={canWrite()}><Button size="sm" renderIcon={Add} onClick={() => open(emptyDraft)}>New custom plan</Button></Show></div>
           </div>
           <Show when={current().offers.length} fallback={<InlineNotification kind="info" lowContrast hideCloseButton title="No custom plans yet" />}>
             <TableContainer>

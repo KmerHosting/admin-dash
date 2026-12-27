@@ -18,6 +18,8 @@ type ChartProps = {
   description: string;
   items: CarbonChartDatum[];
   valueFormatter?: (value: number) => string;
+  /** A small control at the top right, such as the refresh button of this chart. */
+  action?: JSX.Element;
 };
 
 type Chart = { model: { setData: (data: unknown) => void; setOptions: (options: unknown) => void }; destroy?: () => void };
@@ -61,10 +63,10 @@ function ChartHolder(props: { chart: ChartClass; data: unknown[]; options: Recor
   return <div ref={holder} class="chart-holder" />;
 }
 
-function ChartCell(props: { title: string; description: string; empty: boolean; wide?: boolean; children: JSX.Element }) {
+function ChartCell(props: { action?: JSX.Element; title: string; description: string; empty: boolean; wide?: boolean; children: JSX.Element }) {
   return (
     <div class={`home-charts__cell admin-chart${props.wide ? ' home-charts__cell--wide' : ''}`}>
-      <div class="carbon-viz__header"><h3>{props.title}</h3><p>{props.description}</p></div>
+      <div class="carbon-viz__header"><h3>{props.title}</h3><p>{props.description}</p><Show when={props.action}><div class="admin-chart__action">{props.action}</div></Show></div>
       <Show when={!props.empty} fallback={<p class="carbon-viz__empty">No data available.</p>}>{props.children}</Show>
     </div>
   );
@@ -86,7 +88,7 @@ export function CarbonDonutChart(props: ChartProps & { centerLabel?: string; cen
     };
   };
   return (
-    <ChartCell title={props.title} description={props.description} empty={!data().length}>
+    <ChartCell action={props.action} title={props.title} description={props.description} empty={!data().length}>
       <ChartHolder chart={DonutChart as unknown as ChartClass} data={data()} options={options()} />
     </ChartCell>
   );
@@ -109,7 +111,7 @@ export function CarbonBarChart(props: ChartProps) {
     };
   };
   return (
-    <ChartCell title={props.title} description={props.description} empty={!data().length}>
+    <ChartCell action={props.action} title={props.title} description={props.description} empty={!data().length}>
       <ChartHolder chart={SimpleBarChart as unknown as ChartClass} data={data()} options={options()} />
     </ChartCell>
   );
@@ -135,7 +137,7 @@ export function CarbonLineChart(props: ChartProps & { wide?: boolean }) {
     };
   };
   return (
-    <ChartCell title={props.title} description={props.description} empty={!data().length} wide={props.wide}>
+    <ChartCell title={props.title} description={props.description} empty={!data().length} wide={props.wide} action={props.action}>
       <ChartHolder chart={LineChart as unknown as ChartClass} data={data()} options={options()} />
     </ChartCell>
   );

@@ -6,7 +6,7 @@
 //
 // The dash checkout needs its node_modules (it provides sass, postcss and the Carbon Sass).
 // What is taken:
-//  - the dash style layers, whole and in the dash's own order (src/app/layout.tsx): dash-alignment,
+//  - the dash style layers, whole and in the dash's own order (web/src/styles/index.ts): dash-alignment,
 //    dash-cleanup, smooth-ui, dash-feel, dash-refine (theme-coloured sidebar, Google Sans Flex,
 //    rounded hovers, sidebar toggle and collapsed rail), dash-density (100 % scale);
 //  - from globals.scss, only the theme tokens and the rules for the shell classes listed below
@@ -15,8 +15,8 @@ import { createRequire } from 'node:module';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-const dash = resolve(process.argv[2] || '');
-if (!process.argv[2] || !existsSync(join(dash, 'src/app/globals.scss'))) {
+const dash = resolve(process.argv[2] || '', 'web');
+if (!process.argv[2] || !existsSync(join(dash, 'src/styles/globals.scss'))) {
   console.error('Usage: bun scripts/sync-dash-ui.ts /path/to/KmerHosting/dash');
   process.exit(1);
 }
@@ -35,7 +35,7 @@ const LAYERS = ['dash-alignment.scss', 'dash-cleanup.scss', 'smooth-ui.scss', 'd
 // Header panels (help, notifications, account), the avatar and the search palette come too.
 const SHELL = /(:root|\.portal-shell|\.portal-content|\.portal-view|\.portal-page-head|\.dash-carbon-sidenav|\.dash-sidenav|\.dash-header-brand|\.dash-section|\.section-heading|\.table-secondary|\.table-actions|\.page-breadcrumb|\.list-filters|\.list-total|\.home\b|\.home-|\.carbon-viz|\.portal-header-panel|\.header-panel|\.account-menu|\.support-quick|\.quick-action|\.profile-avatar|\.portal-notification|\.notification-row|\.command-palette|\.portal-search|\.empty-state|\.hosting-manage|portal-rise|--kh-)/;
 
-const compile = (file: string) => sass.compile(join(dash, 'src/app', file), {
+const compile = (file: string) => sass.compile(join(dash, 'src/styles', file), {
   loadPaths: [join(dash, 'node_modules')],
   style: 'expanded',
   silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'legacy-js-api'],
@@ -50,7 +50,7 @@ const carbonOnly = (selector: string) => {
 // Everything before the dash's own rules in globals.scss is Carbon itself (the admin loads
 // @carbon/styles), so only the part after it is read.
 function dashRules(css: string) {
-  const carbon = sass.compileString("@use '@carbon/react' with ($css--font-face: false);", {
+  const carbon = sass.compileString("@use '@carbon/styles' with ($css--font-face: false);", {
     loadPaths: [join(dash, 'node_modules')],
     style: 'expanded',
     silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'legacy-js-api'],

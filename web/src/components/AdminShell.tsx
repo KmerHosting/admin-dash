@@ -6,7 +6,8 @@
 import { dashUrl } from '../lib/app-urls';
 import { For, Show, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
-import { Activity, Asleep, Button, Close, DocumentIcon, Earth, HeaderName, Launch, Light, Logout, StructuredList, StructuredListCell, StructuredListRow, Tag, Tile } from '@/carbon';
+import { Activity, Asleep, Button, Close, DocumentIcon, Earth, HeaderName, Launch, Light, Locked, Logout, StructuredList, StructuredListCell, StructuredListRow, Tag, Tile } from '@/carbon';
+import { Refresh } from './Refresh';
 
 const LIGHT_LOGO = '/brand/logo-inline-blue.png';
 const DARK_LOGO = '/brand/logo-inline-white.png';
@@ -68,13 +69,13 @@ export function HelpPanel(props: { onClose: () => void }) {
 export type AttentionItem = { id: string; title: string; detail: string; count: number; onOpen: () => void };
 
 /** Notifications: what needs an administrator now, from the overview figures already loaded. */
-export function AttentionPanel(props: { items: AttentionItem[]; onClose: () => void }) {
+export function AttentionPanel(props: { items: AttentionItem[]; onRefresh: () => unknown; onClose: () => void }) {
   const open = () => props.items.filter((item) => item.count > 0);
   return (
     <div class="header-panel-content">
       <div class="header-panel-heading">
         <div><h2>Notifications</h2><span>{open().length ? `${open().length} to review` : 'Nothing to review'}</span></div>
-        <div class="header-panel-heading__actions"><PanelClose onClose={props.onClose} /></div>
+        <div class="header-panel-heading__actions"><Refresh part={['/admin/overview', 'admin_abuse_unread']} label="notifications" hideTime onRefresh={() => props.onRefresh()} /><PanelClose onClose={props.onClose} /></div>
       </div>
       <StructuredList aria-label="Items to review">
         <Show
@@ -105,25 +106,32 @@ export function AttentionPanel(props: { items: AttentionItem[]; onClose: () => v
   );
 }
 
-/** Account menu: who is signed in, the theme and sign out, laid out like the dash account menu. */
-export function AccountMenu(props: { name: string; email: string; role: string; isDark: boolean; onToggleTheme: () => void; onSignOut: () => void }) {
+/** Account menu, laid out like the one of the customer Dashboard: a heading, the access, then icon tiles. */
+export function AccountMenu(props: { name: string; email: string; role: string; isDark: boolean; onToggleTheme: () => void; onSignOut: () => void; onClose: () => void }) {
   return (
-    <div class="account-menu">
-      <div class="account-menu__identity">
-        <ProfileAvatar name={props.name || props.email} size={40} />
-        <div><strong>{props.name || 'Administrator'}</strong><span>{props.email}</span></div>
+    <div class="header-panel-content">
+      <div class="header-panel-heading account-menu__heading">
+        <div class="account-menu__identity">
+          <ProfileAvatar name={props.name || props.email} />
+          <h2>{props.name || 'Administrator'}</h2>
+        </div>
+        <PanelClose onClose={props.onClose} />
       </div>
       <Tile class="account-menu__credit">
-        <span>Access</span>
-        <strong>{props.role === 'admin' ? 'Administrator' : 'Support'}</strong>
-        <small>{props.role === 'admin' ? 'Full access to customers, billing and settings' : 'Read-only: changes are disabled'}</small>
+        <Locked size={20} aria-hidden="true" />
+        <span>{props.email}</span>
+        <strong>{props.role === 'admin' ? 'Administrator' : 'Support, read-only'}</strong>
       </Tile>
-      <ul class="account-menu__list">
-        <li><Button kind="ghost" size="md" renderIcon={Launch} href={dashUrl} target="_blank" rel="noreferrer">Customer Dashboard</Button></li>
-        <li><Button kind="ghost" size="md" renderIcon={props.isDark ? Light : Asleep} onClick={() => props.onToggleTheme()}>{props.isDark ? 'Use light theme' : 'Use dark theme'}</Button></li>
-      </ul>
-      <div class="account-menu__footer">
-        <Button kind="ghost" size="md" renderIcon={Logout} onClick={() => props.onSignOut()} class="account-menu__logout">Sign out</Button>
+      <div class="support-quick-actions">
+        <Button kind="ghost" class="quick-action" href={dashUrl} target="_blank" rel="noreferrer">
+          <Launch size={32} class="quick-action__icon" /><span class="support-quick-action__label">Customer Dashboard</span>
+        </Button>
+        <Button kind="ghost" class="quick-action" onClick={() => props.onToggleTheme()}>
+          <Dynamic component={props.isDark ? Light : Asleep} size={32} class="quick-action__icon" /><span class="support-quick-action__label">{props.isDark ? 'Use light theme' : 'Use dark theme'}</span>
+        </Button>
+        <Button kind="ghost" class="quick-action" onClick={() => props.onSignOut()}>
+          <Logout size={32} class="quick-action__icon" /><span class="support-quick-action__label">Sign out</span>
+        </Button>
       </div>
     </div>
   );

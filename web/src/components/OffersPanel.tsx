@@ -1,8 +1,11 @@
 import { createSignal, For, onMount, Show } from 'solid-js';
-import { Add, Button, Checkbox, Edit, InlineNotification, Loading, Modal, Select, TabPanel, Tabs, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag, TextInput, Toggle } from '@/carbon';
+import { Add, Button, Checkbox, Edit, InlineNotification, Modal, Select, TabPanel, Tabs, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextInput, Toggle } from '@/carbon';
 import { authRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
 import { BannersPanel } from './BannersPanel';
+import { TableSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
+import { State } from './StatusDot';
 
 // Promo codes and free service grants (dash repo, 20261123090000_free_service_grants_and_promo_codes.sql).
 // Support staff can read this page; only administrators can save (enforced by dashboard-auth).
@@ -73,10 +76,10 @@ type GrantDraft = { id: string; campaign: string; campaignTitle: string; email: 
 function PromoStatus(props: { code: PromoCode }) {
   const now = Date.now();
   return (
-    <Show when={props.code.active} fallback={<Tag type="gray">Off</Tag>}>
-      <Show when={!(now < Date.parse(props.code.startsAt))} fallback={<Tag type="blue">Scheduled</Tag>}>
-        <Show when={!(now > Date.parse(props.code.endsAt))} fallback={<Tag type="warm-gray">Expired</Tag>}>
-          <Tag type="green">Active</Tag>
+    <Show when={props.code.active} fallback={<State type="gray">Off</State>}>
+      <Show when={!(now < Date.parse(props.code.startsAt))} fallback={<State type="blue">Scheduled</State>}>
+        <Show when={!(now > Date.parse(props.code.endsAt))} fallback={<State type="warm-gray">Expired</State>}>
+          <State type="green">Active</State>
         </Show>
       </Show>
     </Show>
@@ -85,10 +88,10 @@ function PromoStatus(props: { code: PromoCode }) {
 
 function GrantStatus(props: { grant: Grant }) {
   return (
-    <Show when={!props.grant.revokedAt} fallback={<Tag type="red">Revoked</Tag>}>
-      <Show when={!props.grant.claimedAt} fallback={<Tag type="green">Claimed</Tag>}>
-        <Show when={!(Date.now() > Date.parse(props.grant.claimDeadline))} fallback={<Tag type="warm-gray">Expired</Tag>}>
-          <Tag type="blue">Waiting</Tag>
+    <Show when={!props.grant.revokedAt} fallback={<State type="red">Revoked</State>}>
+      <Show when={!props.grant.claimedAt} fallback={<State type="green">Claimed</State>}>
+        <Show when={!(Date.now() > Date.parse(props.grant.claimDeadline))} fallback={<State type="warm-gray">Expired</State>}>
+          <State type="blue">Waiting</State>
         </Show>
       </Show>
     </Show>
@@ -107,12 +110,11 @@ export function OffersPanel(props: { onNotice: (message: string) => void; onErro
   const [grantDraft, setGrantDraft] = createSignal<GrantDraft | null>(null);
   const [formError, setFormError] = createSignal('');
 
-  onMount(() => {
-    authRequest<OffersResponse>('/admin/offers', {})
-      .then(setData)
-      .catch((error) => props.onError(error instanceof Error ? error.message : 'Unable to load promo codes and free offers.'))
-      .finally(() => setLoading(false));
-  });
+  const load = () => authRequest<OffersResponse>('/admin/offers', {})
+    .then(setData)
+    .catch((error) => props.onError(error instanceof Error ? error.message : 'Unable to load promo codes and free offers.'))
+    .finally(() => setLoading(false));
+  onMount(() => { void load(); });
 
   const save = async (path: string, body: Record<string, unknown>, done: string) => {
     setSaving(true);
@@ -189,8 +191,9 @@ export function OffersPanel(props: { onNotice: (message: string) => void; onErro
   };
 
   return (
-    <Show when={!(loading() && !data())} fallback={<Loading description="Loading promo codes and free offers" withOverlay={false} />}>
+    <Show when={!(loading() && !data())} fallback={<TableSkeleton columns={6} label="Loading promo codes and free offers" />}>
       <div class="admin-offers">
+        <div class="admin-panel-tools"><Refresh part="/admin/offers" label="promo codes and free offers" onRefresh={load} /></div>
         <Tabs label="Promo codes, offers and banners" titles={['Promo codes', 'Free offers', 'Code uses', 'Banners']} class="hosting-manage__tabs" panelClass="hosting-manage__panel">
           <TabPanel>
             <div class="admin-offers__toolbar">

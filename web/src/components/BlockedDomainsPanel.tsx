@@ -1,7 +1,9 @@
-import { createSignal, For, onMount, Show } from 'solid-js';
-import { Button, InlineNotification, Loading, Search, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextInput } from '@/carbon';
+import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { Button, InlineNotification, Search, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextInput } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
+import { TableSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
 
 // Signup email guard: domains refused at signup (disposable and temporary email services).
 // The rule runs in the Supabase Auth "before user created" hook; subdomains match too.
@@ -27,6 +29,9 @@ export function BlockedDomainsPanel(props: { onNotice: (message: string) => void
     }
   };
   onMount(() => { void load(); });
+  // One request when the typing stops, not one per letter.
+  let typing: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(typing));
 
   const run = async (action: string, body: Record<string, unknown>, done: string) => {
     setBusy(true);
@@ -59,8 +64,11 @@ export function BlockedDomainsPanel(props: { onNotice: (message: string) => void
           <Button type="submit" size="sm" disabled={busy() || !domain().trim()}>Block domain</Button>
         </form>
       </Show>
-      <Search labelText="Search domains" placeholder="Search domains" size="sm" value={search()} onValue={(value) => { setSearch(value); setPage(0); void load(); }} />
-      <Show when={data()} fallback={<Loading small withOverlay={false} description="Loading blocked domains" />}>
+      <div class="list-filters">
+        <Search labelText="Search domains" placeholder="Search domains" size="sm" value={search()} onValue={(value) => { setSearch(value); setPage(0); clearTimeout(typing); typing = setTimeout(() => void load(), 350); }} />
+        <Refresh part="admin_blocked_domains" label="blocked domains" onRefresh={load} />
+      </div>
+      <Show when={data()} fallback={<TableSkeleton columns={4} label="Loading blocked domains" />}>
         {(current) => (
           <>
             <p class="table-secondary">{current().total} blocked domain{current().total === 1 ? '' : 's'}</p>

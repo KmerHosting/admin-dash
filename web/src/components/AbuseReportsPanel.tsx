@@ -1,9 +1,11 @@
 import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
-import { Button, InlineNotification, Loading, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextArea } from '@/carbon';
+import { Button, InlineNotification, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextArea } from '@/carbon';
 import { categoryLabel, defang, kindLabel, reportOwners, reportTone, REPORT_STATUS_LABELS, type AbuseReport, type AbuseReportDetail, type ReportStatus } from '@/lib/abuse-reports';
 import { dataToolsRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
 import { StatusDot } from './StatusDot';
+import { TableSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
 
 // Abuse reports sent with the form of kmerhosting.com. A decision only changes the report: nothing
 // is suspended and nobody gets an email. Loaded once when the page opens, then with Refresh.
@@ -47,13 +49,13 @@ export function AbuseReportsPanel(props: { onNotice: (message: string) => void; 
   };
 
   return (
-    <Show when={data()} fallback={<Loading small withOverlay={false} description="Loading abuse reports" />}>
+    <Show when={data()} fallback={<TableSkeleton columns={6} label="Loading abuse reports" />}>
       {(current) => (
         <Show when={detail()} keyed fallback={
           <>
             <div class="admin-filters lxc-filters">
               <Select id="report-status" labelText="Status" size="md" value={status()} options={[{ value: 'open', text: 'Open (new and in progress)' }, { value: '', text: 'All' }, ...Object.entries(REPORT_STATUS_LABELS).map(([value, text]) => ({ value, text }))]} onChange={(event) => { setStatus(event.currentTarget.value); go(1); }} />
-              <Button kind="tertiary" size="md" disabled={busy()} onClick={() => void load()}>Refresh</Button>
+              <Refresh part="admin_abuse_reports" label="abuse reports" onRefresh={load} />
             </div>
             <Show when={current().reports.length} fallback={<InlineNotification kind="success" lowContrast hideCloseButton title="No report to show" />}>
               <TableContainer>

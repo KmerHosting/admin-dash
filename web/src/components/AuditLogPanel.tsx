@@ -1,9 +1,11 @@
 import { createEffect, createSignal, For, on, Show } from 'solid-js';
-import { Button, ChevronDown, ChevronRight, InlineNotification, Loading, Renew, Search, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/carbon';
+import { Button, ChevronDown, ChevronRight, InlineNotification, Search, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/carbon';
 import { authRequest } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { redactMetadata } from '@/lib/redact';
 import { ExportCsvButton } from './ListTools';
+import { TableSkeleton } from './Skeletons';
+import { Refresh } from './Refresh';
 
 type AuditItem = { id: string; actor: string | null; action: string; target: string | null; metadata: unknown; created_at: string };
 type AuditResponse = { items: AuditItem[]; total: number };
@@ -48,10 +50,10 @@ export function AuditLogPanel(props: { onError: (message: string) => void }) {
         <Search size="sm" labelText="Filter by action" placeholder="Action, for example admin.service.renewed" value={filters().action} onValue={(value) => setFilters({ ...filters(), action: value })} />
         <Search size="sm" labelText="Filter by actor" placeholder="Actor email or ID" value={filters().actor} onValue={(value) => setFilters({ ...filters(), actor: value })} />
         <Button size="sm" type="submit">Apply filters</Button>
-        <Button size="sm" kind="ghost" renderIcon={Renew} onClick={() => void load()}>Refresh</Button>
+        <Refresh part="/admin/audit" label="the audit log" onRefresh={load} />
         <ExportCsvButton filename="audit-log" disabled={!items().length} headers={['Date', 'Actor', 'Action', 'Target', 'Metadata']} rows={() => items().map((item) => [item.created_at, item.actor, item.action, item.target, JSON.stringify(redactMetadata(item.metadata ?? {}))])} />
       </form>
-      <Show when={loading() && !data()}><Loading small withOverlay={false} description="Loading audit log" /></Show>
+      <Show when={loading() && !data()}><TableSkeleton columns={5} label="Loading audit log" /></Show>
       <Show when={data() && !items().length}><InlineNotification kind="info" lowContrast hideCloseButton title="No audit entries" subtitle="No entry matches these filters." /></Show>
       <Show when={items().length}>
         <TableContainer class="admin-table-container">
