@@ -88,7 +88,7 @@ const sections = {
   security: { title: 'Active sessions', description: 'Inspect and revoke active customer Supabase Auth sessions.', icon: Locked },
   loginAttempts: { nav: 'Login attempts', title: 'Login attempts', description: 'Every sign-in attempt on the servers (SSH, mail, databases, LXC panel) and on the Dashboard and Admin Console, by country, hour, service, host, IP and username.', icon: Security },
   signupFailures: { nav: 'Failed sign-ups', title: 'Failed sign-ups', description: 'Email addresses whose sign-up failed: refused by the signup guard (blocked domain, invalid) or stopped by an error (rate limit, captcha), by reason, domain and country.', icon: Security },
-  siteClicks: { nav: 'Website clicks', title: 'Website clicks', description: 'Every visit and link click on kmerhosting.com: where visitors come from, the link clicked, the hour, the country and the IP address. IP addresses are kept 90 days.', icon: ChartBar },
+  siteClicks: { nav: 'Website clicks', title: 'Website clicks', description: 'Where the visits of kmerhosting.com, the blog, the documentation, the Dashboard and the LXC portal come from, and what visitors click. Known robots are left out.', icon: ChartBar },
   audit: { title: 'Audit log', description: 'Who did what: administrative and security actions recorded by the platform.', icon: Report },
   oauth: { title: 'MCP connections', description: 'Review and revoke user-authorized ChatGPT, Claude and Gemini connections.', icon: Plug },
   maintenance: { title: 'Maintenance', description: 'Put the website, the customer Dashboard or the LXC platform in maintenance, with a reason and an expected return time.', icon: Construction },

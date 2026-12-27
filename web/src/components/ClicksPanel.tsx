@@ -1,170 +1,362 @@
-import { createSignal, For, onMount, Show } from 'solid-js';
-import { Button, Column, Grid, Layer, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextInput, Tile } from '@/carbon';
+import { createSignal, For, onMount, Show, type JSX } from 'solid-js';
+import { Button, Close, Layer, SkeletonText, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
-import { CarbonDonutChart, CarbonLineChart } from './CarbonDataVisualization';
 import { SectionHeading } from './AdminShell';
 import { countryName } from './LoginAttemptsPanel';
 import { TableSkeleton } from './Skeletons';
 import { Refresh } from './Refresh';
 
-// Website clicks: the first page of each visit and every link click on kmerhosting.com, stored by
-// the site-clicks-ingest function (kmerhosting-supabase). IP addresses are kept 90 days.
+// Website clicks: the first page of each visit and every link click on kmerhosting.com, its blog and
+// documentation, and how the Dashboard and the LXC portal are reached. Stored by the
+// site-clicks-ingest function (kmerhosting-supabase), which also sorts the sources into categories.
 
 const PERIODS = [
-  { value: '1', text: 'Last 24 hours' },
-  { value: '7', text: 'Last 7 days' },
-  { value: '30', text: 'Last 30 days' },
-  { value: '90', text: 'Last 90 days' },
+  { value: 1, text: '24 hours' },
+  { value: 7, text: '7 days' },
+  { value: 30, text: '30 days' },
+  { value: 90, text: '90 days' },
 ];
-/** Slices of a circle; the rest is counted together as "Other". */
-const SLICES = 7;
 
-type ClickFilters = { from: string; to: string; source?: string; page?: string; country?: string; ip?: string };
-type Bucket = { key: string; visits: number; clicks: number; label?: string };
-type ClickRow = { kind: 'visit' | 'click'; page: string; label: string; target: string; source: string; ip: string | null; country: string | null; device: string };
+export const GROUPS: Record<string, string> = {
+  ai: 'AI assistants', search: 'Search engines', social: 'Social networks', websites: 'Other websites',
+  email: 'Email', ads: 'Ads', direct: 'Direct', kmerhosting: 'KmerHosting pages',
+};
+const SITES: Record<string, string> = { website: 'Website', blog: 'Blog', docs: 'Documentation', dashboard: 'Dashboard', portal: 'LXC portal' };
+const DEVICES: Record<string, string> = { desktop: 'Computer', mobile: 'Phone', tablet: 'Tablet' };
+/** Rows of a list before "Show all". */
+const SHORT = 6;
+
+const FILTERS = { group: 'Category', source: 'Source', campaign: 'Campaign', site: 'Part', page: 'Page', country: 'Country', ip: 'IP' };
+type FilterName = keyof typeof FILTERS;
+type Filters = Partial<Record<FilterName, string>>;
+
+type Count = { visits: number; clicks: number };
+type Bucket = Count & { key: string };
+type Source = Bucket & { group?: string };
+type Campaign = Count & { campaign: string; source: string; medium: string };
 type ClickSummary = {
   totals: { visits: number; clicks: number; ips: number; countries: number };
-  bySource: Bucket[]; byTarget: Array<{ key: string; label: string; clicks: number }>; byPage: Bucket[]; byCountry: Bucket[]; byDevice: Bucket[];
-  byHour: Array<{ key: number; visits: number; clicks: number }>;
-  recent: Array<ClickRow & { occurredAt: string }>;
+  byGroup?: Bucket[]; bySource?: Source[]; byCampaign?: Campaign[]; bySite?: Bucket[]; byDay?: Bucket[];
+  byPage?: Bucket[]; byTarget?: Array<{ key: string; label: string; clicks: number }>; byCountry?: Bucket[];
+  byHour?: Array<Count & { key: number }>;
+};
+type ClickRow = {
+  occurred_at: string; kind: 'visit' | 'click'; page: string; label: string; target: string; source: string; ip: string | null; country: string | null; device: string;
+  site?: string; medium?: string; campaign?: string; term?: string; content?: string;
 };
 
-const n = (value: unknown) => Number(value || 0).toLocaleString();
-const DEVICES: Record<string, string> = { desktop: 'Computer', mobile: 'Phone', tablet: 'Tablet' };
+const n = (value: unknown) => Number(value || 0).toLocaleString('en-US');
 /** "dash.kmerhosting.com/login" reads better than the full address. */
 const shortTarget = (target: string) => target.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') || '/';
 
-export function slices(items: Array<{ label: string; value: number }>, limit = SLICES) {
-  const sorted = items.filter((item) => item.value > 0).sort((a, b) => b.value - a.value);
-  if (sorted.length <= limit) return sorted;
-  const rest = sorted.slice(limit).reduce((sum, item) => sum + item.value, 0);
-  return [...sorted.slice(0, limit), { label: 'Other', value: rest }];
+export function share(value: number, total: number) {
+  if (!total || !value) return '0%';
+  const percent = (value / total) * 100;
+  return percent < 1 ? '<1%' : `${Math.round(percent)}%`;
+}
+
+type Card = Bucket & { sources: Source[] };
+/** Categories without sources to show: last, so that the others stay side by side. */
+const PLAIN = ['direct', 'kmerhosting'];
+/** One card per category that has something, the largest first, with its sources. */
+export function sourceCards(summary: Pick<ClickSummary, 'byGroup' | 'bySource'>): Card[] {
+  const largest = <T extends Count>(rows: T[]) => rows.filter((row) => row.visits + row.clicks > 0).sort((a, b) => b.visits - a.visits || b.clicks - a.clicks);
+  const sources = largest(summary.bySource ?? []);
+  return largest(summary.byGroup ?? []).map((group) => ({ ...group, sources: sources.filter((source) => source.group === group.key) }))
+    .sort((a, b) => Number(PLAIN.includes(a.key)) - Number(PLAIN.includes(b.key)));
+}
+
+/** Every day of the period, also the ones without a visit. Days are those of Cameroon, as in the backend. */
+export function dayBars(rows: Bucket[], days: number, now = Date.now()) {
+  const known = new Map(rows.map((row) => [row.key, row]));
+  return Array.from({ length: days }, (_, index) => {
+    const date = new Date(now + 3_600_000 - (days - 1 - index) * 86_400_000);
+    const found = known.get(date.toISOString().slice(0, 10));
+    return { label: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }), visits: found?.visits || 0, clicks: found?.clicks || 0 };
+  });
+}
+
+type ListRow = { text: string; value: number; hint?: string; title?: string; active?: boolean; onPick?: () => void };
+
+/** Rows with a thin bar. A row that filters the page is a button. */
+function BarList(props: { rows: ListRow[]; empty?: string; limit?: number }) {
+  const [all, setAll] = createSignal(false);
+  const limit = () => props.limit ?? SHORT;
+  const max = () => Math.max(1, ...props.rows.map((row) => row.value));
+  const line = (row: ListRow) => <>
+    <span class="clicks-row__text"><span>{row.text}</span><Show when={row.hint}><small>{row.hint}</small></Show></span>
+    <span class="clicks-row__value">{n(row.value)}</span>
+    <progress class="clicks-row__bar" max={max()} value={row.value} aria-hidden="true" />
+  </>;
+  return (
+    <Show when={props.rows.length} fallback={<p class="admin-muted">{props.empty ?? 'Nothing in this period.'}</p>}>
+      <ul class="clicks-list">
+        <For each={all() ? props.rows : props.rows.slice(0, limit())}>
+          {(row) => <li>
+            <Show when={row.onPick} fallback={<div class="clicks-row" title={row.title}>{line(row)}</div>}>
+              <button type="button" class="clicks-row clicks-row--pick" title={row.title} aria-pressed={!!row.active} onClick={() => row.onPick?.()}>{line(row)}</button>
+            </Show>
+          </li>}
+        </For>
+      </ul>
+      <Show when={props.rows.length > limit()}>
+        <Button kind="ghost" size="sm" onClick={() => setAll((value) => !value)}>{all() ? 'Show less' : `Show all ${props.rows.length}`}</Button>
+      </Show>
+    </Show>
+  );
+}
+
+function Panel(props: { title: string; description?: string; wide?: boolean; children: JSX.Element }) {
+  return (
+    <section class={`clicks-panel${props.wide ? ' clicks-panel--wide' : ''}`}>
+      <h3>{props.title}</h3>
+      <Show when={props.description}><p class="admin-muted">{props.description}</p></Show>
+      {props.children}
+    </section>
+  );
+}
+
+/** Visits per day (or per hour for the last 24 hours) as plain columns. */
+function Columns(props: { bars: Array<Count & { label: string }> }) {
+  const max = () => Math.max(1, ...props.bars.map((bar) => bar.visits));
+  return (
+    <div class="clicks-columns">
+      <div class="clicks-columns__top"><span>{n(max())}</span></div>
+      <div class="clicks-columns__plot">
+        <For each={props.bars}>
+          {(bar) => <span class="clicks-columns__bar" title={`${bar.label}: ${n(bar.visits)} visits, ${n(bar.clicks)} link clicks`}>
+            <svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true"><rect x="0" width="10" y={100 - (bar.visits / max()) * 100} height={(bar.visits / max()) * 100} /></svg>
+          </span>}
+        </For>
+      </div>
+      <div class="clicks-columns__axis"><span>{props.bars[0]?.label}</span><span>{props.bars[props.bars.length - 1]?.label}</span></div>
+    </div>
+  );
+}
+
+function ClicksSkeleton() {
+  const list = (count: number) => Array.from({ length: count });
+  return (
+    <div class="clicks" role="status" aria-busy="true" aria-label="Loading website clicks">
+      <div class="clicks-figures"><For each={list(4)}>{() => <div class="clicks-figure"><SkeletonText width="45%" /><SkeletonText heading width="55%" /></div>}</For></div>
+      <Layer withBackground class="dash-section home-panel">
+        <SkeletonText heading width="16rem" />
+        <div class="clicks-cards"><For each={list(4)}>{() => <div class="clicks-card"><SkeletonText heading width="55%" /><For each={list(4)}>{(_, index) => <SkeletonText width={`${[95, 80, 88, 70][index()]}%`} />}</For></div>}</For></div>
+      </Layer>
+      <div class="clicks-panels"><For each={list(4)}>{() => <div class="clicks-panel"><SkeletonText heading width="40%" /><For each={list(5)}>{(_, index) => <SkeletonText width={`${[95, 80, 88, 70, 76][index()]}%`} />}</For></div>}</For></div>
+    </div>
+  );
 }
 
 export function ClicksPanel(props: { onError: (message: string) => void }) {
-  const [period, setPeriod] = createSignal('7');
-  const [source, setSource] = createSignal('');
-  const [page, setPage] = createSignal('');
-  const [country, setCountry] = createSignal('');
-  const [ip, setIp] = createSignal('');
+  const [period, setPeriod] = createSignal(7);
+  const [filters, setFilters] = createSignal<Filters>({});
   const [summary, setSummary] = createSignal<ClickSummary | null>(null);
   const [loading, setLoading] = createSignal(false);
+  const [latestOpen, setLatestOpen] = createSignal(false);
+  const [latest, setLatest] = createSignal<ClickRow[] | null>(null);
   const [exporting, setExporting] = createSignal(false);
+  // Only the answer of the last choice is shown.
+  let turn = 0;
 
-  const filters = (): ClickFilters => {
+  const body = () => {
     const to = new Date();
-    return {
-      from: new Date(to.getTime() - Number(period()) * 86_400_000).toISOString(), to: to.toISOString(),
-      source: source() || undefined, page: page().trim() || undefined, country: country().trim().toUpperCase() || undefined, ip: ip().trim() || undefined,
-    };
+    return { from: new Date(to.getTime() - period() * 86_400_000).toISOString(), to: to.toISOString(), ...filters() };
   };
+  const failed = (error: unknown, text: string) => props.onError(error instanceof Error ? error.message : text);
   const load = async () => {
+    const mine = ++turn;
     setLoading(true);
     try {
-      setSummary((await dataToolsRequest<{ summary: ClickSummary }>('admin_site_clicks', filters())).summary);
+      const answer = await dataToolsRequest<{ summary: ClickSummary }>('admin_site_clicks', { ...body(), latest: 0 });
+      if (mine === turn) setSummary(answer.summary);
     } catch (error) {
-      props.onError(error instanceof Error ? error.message : 'Unable to load the website clicks.');
+      if (mine === turn) failed(error, 'Unable to load the website clicks.');
     } finally {
-      setLoading(false);
+      if (mine === turn) setLoading(false);
+    }
+  };
+  const loadLatest = async () => {
+    const mine = turn;
+    try {
+      const { rows } = await dataToolsRequest<{ rows: ClickRow[] }>('admin_site_clicks_latest', body());
+      if (mine === turn) setLatest(rows ?? []);
+    } catch (error) {
+      if (mine !== turn) return;
+      setLatest([]);
+      failed(error, 'Unable to load the latest visits.');
     }
   };
   onMount(() => { void load(); });
 
+  const reload = () => {
+    setLatest(null);
+    void load();
+    if (latestOpen()) void loadLatest();
+  };
+  const choosePeriod = (days: number) => { if (days === period()) return; setPeriod(days); reload(); };
+  /** Sets one filter, or removes it when it is already chosen. */
+  const pick = (name: FilterName, value: string) => {
+    setFilters((now) => { const next = { ...now }; if (next[name] === value) delete next[name]; else next[name] = value; return next; });
+    reload();
+  };
+  const clear = () => { setFilters({}); reload(); };
+  const toggleLatest = () => {
+    setLatestOpen((open) => !open);
+    if (latestOpen() && !latest()) void loadLatest();
+  };
+
   const exportCsv = async () => {
     setExporting(true);
     try {
-      const { rows } = await dataToolsRequest<{ rows: Array<ClickRow & { occurred_at: string }> }>('admin_site_clicks_rows', filters());
-      downloadCsv('website-clicks', ['Time (UTC)', 'Type', 'Source', 'Page', 'Link', 'Link text', 'IP', 'Country', 'Device'],
-        rows.map((row) => [row.occurred_at, row.kind, row.source, row.page, row.target, row.label, row.ip || '', row.country || '', row.device]));
+      const { rows } = await dataToolsRequest<{ rows: ClickRow[] }>('admin_site_clicks_rows', body());
+      downloadCsv('website-clicks', ['Time (UTC)', 'Type', 'Part', 'Source', 'UTM medium', 'UTM campaign', 'UTM term', 'UTM content', 'Page', 'Link', 'Link text', 'IP', 'Country', 'Device'],
+        rows.map((row) => [row.occurred_at, row.kind, row.site || '', row.source, row.medium || '', row.campaign || '', row.term || '', row.content || '', row.page, row.target, row.label, row.ip || '', row.country || '', row.device]));
     } catch (error) {
-      props.onError(error instanceof Error ? error.message : 'Unable to export the website clicks.');
+      failed(error, 'Unable to export the website clicks.');
     } finally {
       setExporting(false);
     }
   };
 
-  const sourceOptions = () => [{ value: '', text: 'All sources' }, ...[...new Set([...(summary()?.bySource || []).map((item) => item.key), ...(source() ? [source()] : [])])].map((value) => ({ value, text: value }))];
-  const hours = (data: ClickSummary) => Array.from({ length: 24 }, (_, hour) => {
-    const found = data.byHour.find((item) => item.key === hour);
-    return { label: `${String(hour).padStart(2, '0')}:00`, value: (found?.visits || 0) + (found?.clicks || 0) };
-  });
+  const shown = (name: FilterName, value: string) => name === 'group' ? GROUPS[value] ?? value : name === 'site' ? SITES[value] ?? value : name === 'country' ? countryName(value) : value;
+  const chips = () => (Object.keys(FILTERS) as FilterName[]).filter((name) => filters()[name]).map((name) => ({ name, value: filters()[name]! }));
+  const sourceRows = (sources: Source[]): ListRow[] => sources.map((item) => ({ text: item.key, value: item.visits, active: filters().source === item.key, onPick: () => pick('source', item.key) }));
+  const bars = (data: ClickSummary) => period() === 1
+    ? Array.from({ length: 24 }, (_, hour) => {
+      const found = (data.byHour ?? []).find((item) => item.key === hour);
+      return { label: new Date(Date.UTC(2026, 0, 1, hour)).toLocaleTimeString('en-US', { hour: 'numeric', timeZone: 'UTC' }), visits: found?.visits || 0, clicks: found?.clicks || 0 };
+    })
+    : dayBars(data.byDay ?? [], period());
 
   return (
-    <>
-      <form class="admin-offers__toolbar" onSubmit={(event) => { event.preventDefault(); void load(); }}>
-        <Select id="clicks-period" size="sm" labelText="Period" value={period()} options={PERIODS} onChange={(event) => setPeriod(event.currentTarget.value)} />
-        <Select id="clicks-source" size="sm" labelText="Source" value={source()} options={sourceOptions()} onChange={(event) => setSource(event.currentTarget.value)} />
-        <TextInput id="clicks-page" size="sm" labelText="Page" placeholder="/pricing" value={page()} onInput={(event) => setPage(event.currentTarget.value)} />
-        <TextInput id="clicks-country" size="sm" labelText="Country (ISO code)" placeholder="CM" maxLength={2} value={country()} onInput={(event) => setCountry(event.currentTarget.value)} />
-        <TextInput id="clicks-ip" size="sm" labelText="IP address" placeholder="192.0.2.1" value={ip()} onInput={(event) => setIp(event.currentTarget.value)} />
-        <Button type="submit" size="sm" disabled={loading()}>Apply</Button>
-        <Refresh part="admin_site_clicks" label="website clicks" onRefresh={load} />
-        <Button kind="tertiary" size="sm" disabled={exporting() || !summary()?.recent.length} onClick={() => void exportCsv()}>{exporting() ? 'Exporting...' : 'Export CSV'}</Button>
-      </form>
-      <Show when={summary()} fallback={<TableSkeleton columns={5} label="Loading website clicks" />}>
-        {(data) => (
-          <Grid class="home admin-overview">
-            <For each={[
-              { label: 'Visits', value: n(data().totals.visits), hint: 'In the period' },
-              { label: 'Link clicks', value: n(data().totals.clicks), hint: 'In the period' },
-              { label: 'IP addresses', value: n(data().totals.ips), hint: 'Distinct' },
-              { label: 'Countries', value: n(data().totals.countries), hint: 'Distinct' },
-            ]}>
-              {(kpi) => (
-                <Column sm={2} md={4} lg={4} class="home-cell">
-                  <Tile class="home-kpi">
-                    <span class="home-kpi__top"><span class="home-kpi__label">{kpi.label}</span></span>
-                    <strong class="home-kpi__value">{kpi.value}</strong>
-                    <span class="home-kpi__hint">{kpi.hint}</span>
-                  </Tile>
-                </Column>
-              )}
-            </For>
-            <Column sm={4} md={8} lg={16} class="home-cell">
+    <div class="clicks" aria-busy={loading()}>
+      <div class="clicks-bar">
+        <div class="clicks-periods" role="group" aria-label="Period">
+          <For each={PERIODS}>{(item) => <button type="button" aria-pressed={period() === item.value} onClick={() => choosePeriod(item.value)}>{item.text}</button>}</For>
+        </div>
+        <Refresh part={['admin_site_clicks', 'admin_site_clicks_latest']} label="website clicks" onRefresh={reload} />
+        <Button kind="tertiary" size="sm" disabled={exporting() || !summary()} onClick={() => void exportCsv()}>{exporting() ? 'Exporting...' : 'Export CSV'}</Button>
+      </div>
+      <Show when={chips().length}>
+        <div class="clicks-chips">
+          <For each={chips()}>
+            {(chip) => <button type="button" class="clicks-chip" aria-label={`Remove the filter ${FILTERS[chip.name]}: ${shown(chip.name, chip.value)}`} onClick={() => pick(chip.name, chip.value)}>
+              <span><span class="clicks-chip__name">{FILTERS[chip.name]}</span> {shown(chip.name, chip.value)}</span><Close size={16} />
+            </button>}
+          </For>
+          <Button kind="ghost" size="sm" onClick={clear}>Clear all</Button>
+        </div>
+      </Show>
+
+      <Show when={summary()} fallback={<Show when={loading()}><ClicksSkeleton /></Show>}>
+        {(data) => {
+          const visits = () => data().totals.visits;
+          return (
+            <div class={`clicks clicks-body${loading() ? ' clicks-body--loading' : ''}`}>
+              <dl class="clicks-figures">
+                <For each={[
+                  { label: 'Visits', value: data().totals.visits },
+                  { label: 'Link clicks', value: data().totals.clicks },
+                  { label: 'Visitors (IP addresses)', value: data().totals.ips },
+                  { label: 'Countries', value: data().totals.countries },
+                ]}>{(figure) => <div class="clicks-figure"><dt>{figure.label}</dt><dd>{n(figure.value)}</dd></div>}</For>
+              </dl>
+
               <Layer withBackground class="dash-section home-panel">
-                <SectionHeading title="Where visitors come from and what they click" description="Known robots are left out. Pages in every language are counted together." />
-                <div class="home-charts">
-                  <div class="home-charts__grid">
-                    <CarbonDonutChart title="Source" description="Where the visits come from." centerLabel="Visits" items={slices(data().bySource.map((item) => ({ label: item.key, value: item.visits })))} />
-                    <CarbonDonutChart title="Link clicked" description="Where the links lead." centerLabel="Clicks" items={slices(data().byTarget.map((item) => ({ label: shortTarget(item.key), value: item.clicks })))} />
-                    <CarbonDonutChart title="Page" description="Visits and clicks by page." centerLabel="Total" items={slices(data().byPage.map((item) => ({ label: item.key, value: item.visits + item.clicks })))} />
-                    <CarbonDonutChart title="Country" description="From the IP address." centerLabel="Visits" items={slices(data().byCountry.map((item) => ({ label: countryName(item.key), value: item.visits })))} />
-                    <CarbonLineChart wide title="Hour" description="Visits and clicks by hour of the day, Cameroon time." items={hours(data())} />
+                <SectionHeading title="Where visitors come from" description="Visits by category. Select a category or a source to see only its visits." />
+                <Show when={sourceCards(data()).length} fallback={<BarList rows={sourceRows(data().bySource ?? [])} limit={12} empty="No visit in this period." />}>
+                  <div class="clicks-cards">
+                    <For each={sourceCards(data())}>
+                      {(card) => <section class="clicks-card">
+                        <button type="button" class="clicks-card__head" aria-pressed={filters().group === card.key} onClick={() => pick('group', card.key)}>
+                          <span class="clicks-card__name">{GROUPS[card.key] ?? card.key}</span>
+                          <span class="clicks-card__share">{share(card.visits, visits())}</span>
+                          <strong>{n(card.visits)}</strong>
+                        </button>
+                        <Show when={!PLAIN.includes(card.key) && card.sources.length}>
+                          <BarList rows={sourceRows(card.sources)} />
+                        </Show>
+                        <Show when={card.key === 'direct'}><p class="admin-muted">Address typed, saved link, or an app that does not say where the visit comes from.</p></Show>
+                        <Show when={card.key === 'kmerhosting'}><p class="admin-muted">Visitors who came back from the Dashboard or the LXC portal.</p></Show>
+                      </section>}
+                    </For>
                   </div>
-                </div>
+                </Show>
               </Layer>
-            </Column>
-            <Column sm={4} md={8} lg={16} class="home-cell">
+
               <Layer withBackground class="dash-section home-panel">
-                <SectionHeading title="Latest visits and clicks" description="The 200 most recent; export the CSV for all of them." />
-                <Show when={data().recent.length} fallback={<p>Nothing recorded for these filters yet.</p>}>
+                <SectionHeading title="Campaigns" description="Links with UTM parameters." />
+                <Show when={data().byCampaign?.length} fallback={<p class="admin-muted">No visit with UTM parameters in this period.</p>}>
                   <TableContainer>
-                    <Table size="sm" aria-label="Latest visits and clicks">
-                      <TableHead><TableRow><TableHeader>Time</TableHeader><TableHeader>Source</TableHeader><TableHeader>Page</TableHeader><TableHeader>Link clicked</TableHeader><TableHeader>IP</TableHeader><TableHeader>Country</TableHeader><TableHeader>Device</TableHeader></TableRow></TableHead>
+                    <Table size="sm" aria-label="Campaigns">
+                      <TableHead><TableRow><TableHeader>Campaign</TableHeader><TableHeader>Source</TableHeader><TableHeader>Medium</TableHeader><TableHeader>Visits</TableHeader><TableHeader>Link clicks</TableHeader></TableRow></TableHead>
                       <TableBody>
-                        <For each={data().recent}>
-                          {(row) => (
-                            <TableRow>
-                              <TableCell>{new Date(row.occurredAt).toLocaleString()}</TableCell>
-                              <TableCell>{row.source}</TableCell>
-                              <TableCell><code>{row.page}</code></TableCell>
-                              <TableCell>{row.kind === 'visit' ? 'Opened the site' : <><strong>{row.label || shortTarget(row.target)}</strong><span class="table-secondary">{shortTarget(row.target)}</span></>}</TableCell>
-                              <TableCell><code>{row.ip || ''}</code></TableCell>
-                              <TableCell>{countryName(row.country)}</TableCell>
-                              <TableCell>{DEVICES[row.device] || row.device}</TableCell>
-                            </TableRow>
-                          )}
+                        <For each={data().byCampaign}>
+                          {(row) => <TableRow>
+                            <TableCell><Show when={row.campaign} fallback="Not given"><button type="button" class="clicks-link" onClick={() => pick('campaign', row.campaign)}>{row.campaign}</button></Show></TableCell>
+                            <TableCell><button type="button" class="clicks-link" onClick={() => pick('source', row.source)}>{row.source}</button></TableCell>
+                            <TableCell>{row.medium || 'Not given'}</TableCell>
+                            <TableCell>{n(row.visits)}</TableCell>
+                            <TableCell>{n(row.clicks)}</TableCell>
+                          </TableRow>}
                         </For>
                       </TableBody>
                     </Table>
                   </TableContainer>
                 </Show>
               </Layer>
-            </Column>
-          </Grid>
-        )}
+
+              <div class="clicks-panels">
+                <Panel wide title={period() === 1 ? 'Visits per hour' : 'Visits per day'} description="Cameroon time."><Columns bars={bars(data())} /></Panel>
+                <Panel title="Pages" description="Visits and link clicks.">
+                  <BarList rows={(data().byPage ?? []).map((item) => ({ text: item.key, title: item.key, value: item.visits + item.clicks, active: filters().page === item.key, onPick: () => pick('page', item.key) }))} />
+                </Panel>
+                <Panel title="Links clicked" description="Where the clicks lead.">
+                  <BarList rows={(data().byTarget ?? []).map((item) => ({ text: item.label || shortTarget(item.key), hint: item.label ? shortTarget(item.key) : undefined, title: item.key, value: item.clicks }))} />
+                </Panel>
+                <Panel title="Countries" description="Visits, from the IP address.">
+                  <BarList rows={(data().byCountry ?? []).map((item) => ({ text: countryName(item.key), value: item.visits, active: filters().country === item.key, onPick: item.key ? () => pick('country', item.key) : undefined }))} />
+                </Panel>
+                <Panel title="Parts of KmerHosting" description="Visits by the part they started on.">
+                  <BarList rows={(data().bySite ?? []).map((item) => ({ text: SITES[item.key] ?? item.key, value: item.visits, active: filters().site === item.key, onPick: () => pick('site', item.key) }))} />
+                </Panel>
+              </div>
+            </div>
+          );
+        }}
       </Show>
-    </>
+
+      <Layer withBackground class="dash-section home-panel">
+        <SectionHeading title="Latest visits" description="The most recent visits and link clicks. IP addresses are kept 90 days." action={<Button kind="tertiary" size="sm" aria-expanded={latestOpen()} onClick={toggleLatest}>{latestOpen() ? 'Hide' : 'Show'}</Button>} />
+        <Show when={latestOpen()}>
+          <Show when={latest()} fallback={<TableSkeleton columns={7} label="Loading the latest visits" />}>
+            {(rows) => <Show when={rows().length} fallback={<p class="admin-muted">Nothing recorded for this choice.</p>}>
+              <TableContainer>
+                <Table size="sm" aria-label="Latest visits">
+                  <TableHead><TableRow><TableHeader>Time</TableHeader><TableHeader>Source</TableHeader><TableHeader>Page</TableHeader><TableHeader>Link clicked</TableHeader><TableHeader>IP</TableHeader><TableHeader>Country</TableHeader><TableHeader>Device</TableHeader></TableRow></TableHead>
+                  <TableBody>
+                    <For each={rows()}>
+                      {(row) => (
+                        <TableRow>
+                          <TableCell>{new Date(row.occurred_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</TableCell>
+                          <TableCell>{row.source}<Show when={row.campaign || row.medium}><span class="table-secondary">{[row.campaign, row.medium].filter(Boolean).join(', ')}</span></Show></TableCell>
+                          <TableCell>{row.page}<Show when={row.site && row.site !== 'website'}><span class="table-secondary">{SITES[row.site!] ?? row.site}</span></Show></TableCell>
+                          <TableCell>{row.kind === 'visit' ? 'Opened the site' : <>{row.label || shortTarget(row.target)}<span class="table-secondary">{shortTarget(row.target)}</span></>}</TableCell>
+                          <TableCell><Show when={row.ip}>{(ip) => <button type="button" class="clicks-link" onClick={() => pick('ip', ip())}>{ip()}</button>}</Show></TableCell>
+                          <TableCell>{countryName(row.country)}</TableCell>
+                          <TableCell>{DEVICES[row.device] || row.device}</TableCell>
+                        </TableRow>
+                      )}
+                    </For>
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </Show>}
+          </Show>
+        </Show>
+      </Layer>
+    </div>
   );
 }
