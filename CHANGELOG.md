@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.47.0](https://github.com/KmerHosting/admin-dash/compare/v0.46.1...v0.47.0) (2026-12-27)
+
+
+### Features
+
+* each part of the console loads and refreshes alone ([#82](https://github.com/KmerHosting/admin-dash/issues/82)) ([98acc04](https://github.com/KmerHosting/admin-dash/commit/98acc04aa0787b5b9724d00f3e6aaefa36f9f318))
+
 ## [0.46.1](https://github.com/KmerHosting/admin-dash/compare/v0.46.0...v0.46.1) (2026-12-27)
 
 
