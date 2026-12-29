@@ -44,7 +44,7 @@ import { useCanWrite } from '@/lib/permissions';
 import { AffiliatePayoutsTab, type PayoutRequest } from './AffiliatePayoutsTab';
 import { CarbonBarChart, CarbonDonutChart, CarbonLineChart } from './CarbonDataVisualization';
 import { SectionHeading } from './AdminShell';
-import { SupportRatingMark, SupportThreadModal, supportStatusLabel, supportStatusTag } from './SupportThread';
+import { SupportRatingMark, SupportThreadModal, supportPriority, supportStatusLabel, supportStatusTag } from './SupportThread';
 import { State } from './StatusDot';
 import { Refresh } from './Refresh';
 import { OverviewSkeleton, TableSkeleton } from './Skeletons';
@@ -234,7 +234,7 @@ export function SupportPanel(props: { tickets: AdminSupportTicket[]; onChanged: 
       <TableContainer class="admin-table-container">
         <Table size="lg" aria-label="Support requests">
           <TableHead><TableRow>
-            <TableHeader>Last update</TableHeader><TableHeader>Customer</TableHeader><TableHeader>Subject</TableHeader><TableHeader>Department</TableHeader><TableHeader>Status</TableHeader><TableHeader>Action</TableHeader>
+            <TableHeader>Last update</TableHeader><TableHeader>Customer</TableHeader><TableHeader>Subject</TableHeader><TableHeader>Department</TableHeader><TableHeader>Priority</TableHeader><TableHeader>Status</TableHeader><TableHeader>Action</TableHeader>
           </TableRow></TableHead>
           <TableBody>
             <For each={props.tickets}>
@@ -244,6 +244,7 @@ export function SupportPanel(props: { tickets: AdminSupportTicket[]; onChanged: 
                   <TableCell>{item.customerEmail || 'Unlinked'}<Show when={item.customerName}><br /><small>{item.customerName}</small></Show></TableCell>
                   <TableCell><strong>{item.subject}</strong><br /><small>{item.reference || item.id.slice(0, 8)} · {item.message.slice(0, 120)}{item.message.length > 120 ? '…' : ''}</small></TableCell>
                   <TableCell>{item.recipient}</TableCell>
+                  <TableCell><State type={supportPriority(item.priority).type}>{supportPriority(item.priority).label}</State></TableCell>
                   <TableCell>
                     <State type={supportStatusTag(item.status)}>{supportStatusLabel(item.status)}</State>
                     <Show when={item.last_error}><br /><small>{item.last_error}</small></Show>

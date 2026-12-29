@@ -52,6 +52,13 @@ export function supportStatusTag(status: string) {
   return 'gray' as const;
 }
 
+/** The priority the customer gave. A request sent before the choice existed counts as medium. */
+export function supportPriority(priority?: string | null) {
+  if (priority === 'high') return { type: 'red', label: 'High' } as const;
+  if (priority === 'low') return { type: 'gray', label: 'Low' } as const;
+  return { type: 'warm-gray', label: 'Medium' } as const;
+}
+
 type ThreadMessage = {
   id: string;
   author: 'customer' | 'staff';
@@ -61,7 +68,7 @@ type ThreadMessage = {
   attachments: Array<{ id: string; name: string }>;
 };
 type Thread = {
-  ticket: { id: string; reference: string; department: string; subject: string; status: string; createdAt: string; rating?: 'up' | 'down' | null; ratingComment?: string | null };
+  ticket: { id: string; reference: string; department: string; subject: string; status: string; priority?: string | null; createdAt: string; rating?: 'up' | 'down' | null; ratingComment?: string | null };
   messages: ThreadMessage[];
 };
 
@@ -135,6 +142,7 @@ export function SupportThreadModal(props: {
               <p class="table-secondary">{current().ticket.reference} · {current().ticket.department} · {props.customer}</p>
               <div class="admin-support-thread__status">
                 <State type={supportStatusTag(current().ticket.status)}>{supportStatusLabel(current().ticket.status)}</State>
+                <State type={supportPriority(current().ticket.priority).type}>{`${supportPriority(current().ticket.priority).label} priority`}</State>
                 <Refresh part="/admin/support/view" label="this conversation" onRefresh={() => props.ticketId && load(props.ticketId)} />
                 <Select
                   id="admin-support-status"

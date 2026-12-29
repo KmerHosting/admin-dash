@@ -207,6 +207,8 @@ export type AdminSupportTicket = {
   subject: string;
   message: string;
   status: string;
+  // Absent on a request sent before customers could choose it.
+  priority?: string | null;
   created_at: string;
   submitted_at: string | null;
   updated_at?: string | null;

@@ -4,6 +4,7 @@ import { clientLabel } from './OperationsPanels';
 import { centralServiceId, readableLabel, readableValue } from './ServiceAnalysis';
 import { money } from './PaymentsHealthPanel';
 import { toLocalInput } from './MaintenancePanel';
+import { supportPriority } from './SupportThread';
 
 const item = (id: string, group: PaletteItem['group'], label: string, extra: Partial<PaletteItem> = {}): PaletteItem => ({ id, group, label, run: () => {}, ...extra });
 
@@ -69,4 +70,8 @@ describe('panels', () => {
     expect(toLocalInput('nonsense')).toBe('');
     expect(toLocalInput('2026-03-04T10:20:30Z')).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
   });
+});
+
+test('a support request without a known priority counts as medium', () => {
+  expect(['high', 'medium', 'low', null, undefined, 'urgent'].map((value) => supportPriority(value).label)).toEqual(['High', 'Medium', 'Low', 'Medium', 'Medium', 'Medium']);
 });
