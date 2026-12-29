@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.49.0](https://github.com/KmerHosting/admin-dash/compare/v0.48.0...v0.49.0) (2026-12-29)
+
+
+### Features
+
+* **support:** show the priority of a request ([#89](https://github.com/KmerHosting/admin-dash/issues/89)) ([d559df8](https://github.com/KmerHosting/admin-dash/commit/d559df828fda47222e307ced0dde491f70f6fce4))
+
 ## [0.48.0](https://github.com/KmerHosting/admin-dash/compare/v0.47.0...v0.48.0) (2026-12-27)
 
 
