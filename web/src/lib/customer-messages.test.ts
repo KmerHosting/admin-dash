@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { companyDomain, duration, serviceLabel, splitQuote, waiting } from './customer-messages';
+import { addressLabel, companyDomain, duration, mailboxLabel, serviceLabel, splitQuote, waiting } from './customer-messages';
 
 const now = Date.parse('2026-12-30T12:00:00Z');
 
@@ -27,5 +27,12 @@ describe('customer messages', () => {
   test('service names', () => {
     expect(serviceLabel('lxc_vps')).toBe('LXC VPS');
     expect(serviceLabel('shared_hosting')).toBe('Shared hosting');
+  });
+
+  test('the website chat', () => {
+    expect(addressLabel('chat-abc@no-email.invalid')).toBe('No email address');
+    expect(addressLabel('ana@test.example')).toBe('ana@test.example');
+    expect(mailboxLabel('chat')).toBe('Website chat');
+    expect(mailboxLabel('abuse', 'kmerhosting.com')).toBe('abuse@kmerhosting.com');
   });
 });

@@ -64,3 +64,9 @@ export function companyDomain(address: string) {
   const domain = address.split('@')[1] || '';
   return !domain || SHARED_DOMAINS.has(domain) ? null : `@${domain}`;
 }
+
+/** A visitor of the website chat who left no address. */
+export const hasAddress = (address: string) => !/@(no-email\.invalid|conversations-reply\.brevo\.com)$/.test(address);
+export const addressLabel = (address: string) => (hasAddress(address) ? address : 'No email address');
+/** Where the customer wrote: a mailbox, or the chat of the website. */
+export const mailboxLabel = (mailbox: string, domain = '') => (mailbox === 'chat' ? 'Website chat' : mailbox === 'brevo' ? 'Brevo' : `${mailbox}@${domain}`);
