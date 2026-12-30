@@ -29,6 +29,7 @@ import { forgetPart } from '@/lib/parts';
 // The code of a page is downloaded when the page is opened.
 const McpConnectionsPanel = lazy(() => import('./McpConnectionsPanel').then((module) => ({ default: module.McpConnectionsPanel })));
 const MaintenancePanel = lazy(() => import('./MaintenancePanel').then((module) => ({ default: module.MaintenancePanel })));
+const MessagesPanel = lazy(() => import('./MessagesPanel').then((module) => ({ default: module.MessagesPanel })));
 const OffersPanel = lazy(() => import('./OffersPanel').then((module) => ({ default: module.OffersPanel })));
 const PartnersPanel = lazy(() => import('./PartnersPanel').then((module) => ({ default: module.PartnersPanel })));
 const AffiliateProgramPanel = lazy(() => import('./AffiliateProgramPanel').then((module) => ({ default: module.AffiliateProgramPanel })));
@@ -85,6 +86,7 @@ const sections = {
   failedOperations: { nav: 'Failed operations', title: 'Failed operations', description: 'Actions, emails and orders that failed again after their automatic retry, for the last 90 days.', icon: Renew },
   lxcHosts: { nav: 'LXC hosts', title: 'LXC hosts', description: 'Servers customers can order LXC VPS on: usage, status, availability, order and default host.', icon: Dash },
   affiliates: { title: 'Affiliates', description: 'Affiliate program for promoters: review applications from kmerhosting.com/affiliates/apply, set commission rates and pay out commissions.', icon: Money },
+  messages: { title: 'Messages', description: 'Tickets, abuse reports and emails from customers in one list, those waiting for an answer first. Answer in the ticket or in the mailbox: it is marked here by itself.', icon: Email },
   support: { title: 'Support requests', description: 'Review support requests submitted from the central customer dash.', icon: Email },
   events: { title: 'Customer events', description: 'Recent product notifications, lifecycle events and customer-facing warnings.', icon: Notification },
   activity: { title: 'Delivery activity', description: 'System reminders and outbound email recorded during the last seven days.', icon: Activity },
@@ -107,12 +109,12 @@ const navigationGroups: Array<{ label: string; icon: IconComponent; keys: Sectio
   { label: 'Operations', icon: Dash, keys: ['overview', 'failedOperations', 'siteClicks', 'conversion', 'maintenance'] },
   { label: 'Customers and services', icon: UserMultiple, keys: ['users', 'services', 'partners', 'freeVps', 'lxcServers', 'lxcHosts', 'blockedDomains', 'blockedDomainUsers'] },
   { label: 'Billing', icon: Wallet, keys: ['payments', 'paymentsHealth', 'debts', 'renewals', 'offers', 'customPlans', 'referrals', 'affiliates', 'donations', 'cashback', 'refunds'] },
-  { label: 'Customer operations', icon: Email, keys: ['support', 'events', 'activity', 'newsletter'] },
+  { label: 'Customer operations', icon: Email, keys: ['messages', 'support', 'events', 'activity', 'newsletter'] },
   { label: 'Security and integrations', icon: Security, keys: ['security', 'abuseReports', 'abuseAlerts', 'linkedAccounts', 'loginAttempts', 'signupFailures', 'audit', 'oauth', 'apiKeys'] },
 ];
 const sideNavModeStorageKey = 'kmerhosting_admin_sidenav_mode';
 /** Sections that render one self-loading panel under the section heading. */
-const panelSections: SectionKey[] = ['maintenance', 'debts', 'apiKeys', 'newsletter', 'donations', 'cashback', 'offers', 'customPlans', 'partners', 'affiliates', 'refunds', 'freeVps', 'lxcServers', 'abuseReports', 'abuseAlerts', 'failedOperations', 'lxcHosts', 'blockedDomains', 'blockedDomainUsers', 'loginAttempts', 'linkedAccounts', 'signupFailures', 'conversion', 'siteClicks', 'audit', 'paymentsHealth'];
+const panelSections: SectionKey[] = ['messages', 'maintenance', 'debts', 'apiKeys', 'newsletter', 'donations', 'cashback', 'offers', 'customPlans', 'partners', 'affiliates', 'refunds', 'freeVps', 'lxcServers', 'abuseReports', 'abuseAlerts', 'failedOperations', 'lxcHosts', 'blockedDomains', 'blockedDomainUsers', 'loginAttempts', 'linkedAccounts', 'signupFailures', 'conversion', 'siteClicks', 'audit', 'paymentsHealth'];
 const renewalLimits = limits.map((limit) => ({ value: String(limit), text: `Next ${limit}` }));
 const activityLimits = limits.map((limit) => ({ value: String(limit), text: `Show ${limit}` }));
 
@@ -381,29 +383,36 @@ export function AdminConsole(props: { session: SessionResponse; onSignOut: () =>
   const loadAbuseUnread = () => { forgetPart('admin_abuse_unread'); return dataToolsRequest<{ unread: number; failuresUnread?: number }>('admin_abuse_unread').then((r) => { setAbuseUnread(r.unread); setFailuresUnread(r.failuresUnread || 0); }).catch(() => undefined); };
   // New abuse reports for the menu: read once here, then given by the reports page. No timer.
   const [newReports, setNewReports] = createSignal(0);
+  // Customers waiting for an answer, for the menu and the bell: with the alerts above, and from the Messages page.
+  const [messages, setMessages] = createSignal({ waiting: 0, overdue: 0 });
+  const loadMessages = () => dataToolsRequest<{ waiting: number; overdue: number }>('admin_messages_waiting').then(setMessages).catch(() => undefined);
+  const menuCount = (key: SectionKey) => key === 'abuseReports' ? newReports() : key === 'messages' ? messages().waiting : 0;
   onMount(() => {
     if (canWrite()) void dataToolsRequest<{ newCount: number }>('admin_abuse_reports_new').then((r) => setNewReports(r.newCount)).catch(() => undefined);
     void loadAbuseUnread();
-    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void loadAbuseUnread(); }, 5 * 60_000);
+    void loadMessages();
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') { void loadAbuseUnread(); void loadMessages(); } }, 5 * 60_000);
     onCleanup(() => window.clearInterval(timer));
   });
-  const loadAttention = () => Promise.all([loadAbuseUnread(), loadOverview()]).catch((reason) => setError(errorText(reason, 'Unable to load the notifications.')));
+  const loadAttention = () => Promise.all([loadAbuseUnread(), loadMessages(), loadOverview()]).catch((reason) => setError(errorText(reason, 'Unable to load the notifications.')));
   createEffect(on(() => activeHeaderPanel() === 'notifications', (open) => { if (open) void loadAttention(); }));
   // The search window finds customers by name: their list is read when it opens.
   createEffect(on(paletteOpen, (open) => { if (open) void loadUsers().catch((reason) => setError(errorText(reason, 'Unable to load the customers.'))); }));
   // Notifications: what needs a look now.
   const attention = createMemo<AttentionItem[]>(() => {
     const current = overview();
+    const late: AttentionItem = { id: 'messages', title: 'Customers waiting too long', detail: 'Messages without an answer after the time we promise.', count: messages().overdue, onOpen: () => { setActiveHeaderPanel(null); navigate('messages'); } };
     const abuse: AttentionItem = { id: 'abuse', title: 'New abuse alerts', detail: 'Suspicious traffic on customer LXC servers, to verify.', count: abuseUnread(), onOpen: () => { setActiveHeaderPanel(null); navigate('abuseAlerts'); } };
     const failures: AttentionItem = { id: 'failures', title: 'Failed operations', detail: 'They failed again after the automatic retry.', count: failuresUnread(), onOpen: () => { setActiveHeaderPanel(null); navigate('failedOperations'); } };
     return current ? [
+      late,
       failures,
       abuse,
       { id: 'support', title: 'Open support requests', detail: 'Requests waiting for an answer or not closed.', count: current.overview.openSupportTickets, onOpen: () => { setActiveHeaderPanel(null); navigate('support'); } },
       { id: 'failed', title: 'Failed top-ups in 30 days', detail: 'Payments that did not complete.', count: current.overview.failedTopups30d, onOpen: () => { setActiveHeaderPanel(null); navigate('paymentsHealth'); } },
       { id: 'warnings', title: 'Warning events in 30 days', detail: 'Customer-facing warnings sent by the products.', count: current.overview.warningEvents30d, onOpen: () => { setActiveHeaderPanel(null); navigate('events'); } },
       { id: 'suspended', title: 'Suspended customers', detail: 'Accounts that cannot use their services.', count: current.overview.suspendedCustomers, onOpen: () => { setActiveHeaderPanel(null); navigate('users'); } },
-    ] : [failures, abuse];
+    ] : [late, failures, abuse];
   });
   const attentionCount = () => attention().filter((item) => item.count > 0).length;
   const paletteItems = createMemo<PaletteItem[]>(() => [
@@ -447,6 +456,7 @@ export function AdminConsole(props: { session: SessionResponse; onSignOut: () =>
   /** The self-loading panel of a panel section (see panelSections). */
   const sectionPanel = (section: SectionKey): JSX.Element => {
     switch (section) {
+      case 'messages': return <MessagesPanel onNotice={setNotice} onError={setError} onOpenCustomer={openCustomerId} onOpenReports={() => navigate('abuseReports')} onWaiting={setMessages} />;
       case 'audit': return <AuditLogPanel onError={setError} />;
       case 'debts': return <DebtsPanel onNotice={setNotice} onError={setError} />;
       case 'apiKeys': return <ApiKeysPanel onNotice={setNotice} onError={setError} />;
@@ -528,7 +538,7 @@ export function AdminConsole(props: { session: SessionResponse; onSignOut: () =>
                   <For each={group.keys}>
                     {(key) => (
                       <SideNavMenuItem href={`#${key}`} isActive={activeSection() === key} aria-current={activeSection() === key ? 'page' : undefined} onClick={(event) => { event.preventDefault(); navigate(key); if (compactSideNav() && isSideNavExpanded()) onClickSideNavExpand(); }}>
-                        <span class="dash-sidenav-item"><Dynamic component={sections[key].icon} class="dash-sidenav-item__icon" size={16} /><span>{navLabel(key)}</span><Show when={key === 'abuseReports' && newReports() > 0}><span class="admin-nav-count" aria-label={`${newReports()} new`}>{newReports()}</span></Show></span>
+                        <span class="dash-sidenav-item"><Dynamic component={sections[key].icon} class="dash-sidenav-item__icon" size={16} /><span>{navLabel(key)}</span><Show when={menuCount(key)}><span class="admin-nav-count" aria-label={key === 'messages' ? `${menuCount(key)} to answer` : `${menuCount(key)} new`}>{menuCount(key)}</span></Show></span>
                       </SideNavMenuItem>
                     )}
                   </For>
