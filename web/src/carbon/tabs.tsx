@@ -1,11 +1,12 @@
-import { createContext, createSignal, For, useContext, type JSX } from 'solid-js';
+import { createContext, createMemo, createSignal, For, Show, useContext, type JSX } from 'solid-js';
 import { cx, uid } from './util';
 
 const TabsContext = createContext<{ id: string; selected: () => number; register: () => number; panelClass?: string }>();
 
 /**
  * Carbon `Tabs` (line style): `titles` are the tab labels and each `TabPanel` child is the panel
- * of the title at its position. All panels stay mounted, hidden unless selected, as in Carbon.
+ * of the title at its position. A panel is built when it is first opened, so a hidden list asks for
+ * nothing, and stays mounted afterwards.
  * Arrow keys, Home and End move between tabs (automatic activation).
  */
 export function Tabs(props: { titles: string[]; label: string; class?: string; panelClass?: string; children: JSX.Element }) {
@@ -58,9 +59,10 @@ export function TabPanel(props: { class?: string; children: JSX.Element }) {
   const tabs = useContext(TabsContext);
   const index = tabs?.register() ?? 0;
   const id = tabs?.id ?? 'tabs';
+  const opened = createMemo<boolean>((before) => before || !tabs || tabs.selected() === index, false);
   return (
     <div aria-labelledby={`${id}-tab-${index}`} id={`${id}-tabpanel-${index}`} class={cx('cds--tab-content', props.class ?? tabs?.panelClass)} role="tabpanel" hidden={tabs?.selected() !== index}>
-      {props.children}
+      <Show when={opened()}>{props.children}</Show>
     </div>
   );
 }

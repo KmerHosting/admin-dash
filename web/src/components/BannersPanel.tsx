@@ -4,7 +4,7 @@ import { siteCampaignsRequest } from '@/lib/api';
 import { BANNER_LANGUAGES, CAMPAIGN_TEMPLATES } from '@/lib/campaign-templates';
 import { useCanWrite } from '@/lib/permissions';
 import { TableSkeleton } from './Skeletons';
-import { Refresh } from './Refresh';
+import { createListFilter, EmptyList, ListBar } from './ListBar';
 import { State } from './StatusDot';
 
 // Promotional banners shown at the top of the website, the Dashboard and LXC
@@ -70,6 +70,7 @@ function preview(draft: Draft, french: boolean) {
     .replaceAll('{end}', () => end);
 }
 
+const campaignState = (campaign: Campaign) => (!campaign.active ? 'Off' : Date.now() < Date.parse(campaign.startsAt) ? 'Scheduled' : Date.now() >= Date.parse(campaign.endsAt) ? 'Ended' : 'Showing');
 function CampaignStatus(props: { campaign: Campaign }) {
   const now = Date.now();
   return (
@@ -101,6 +102,13 @@ export function BannersPanel(props: { onNotice: (message: string) => void; onErr
     });
   onMount(() => { void load(); });
 
+  const rows = createListFilter(() => campaigns() ?? [], {
+    text: (campaign) => `${campaign.label} ${campaign.message.en} ${campaign.promoCode || ''}`,
+    facets: [
+      { id: 'state', all: 'All statuses', value: campaignState, text: (value) => value },
+      { id: 'purpose', all: 'All purposes', value: (campaign) => campaign.purpose, text: (value) => purposeLabel(value as Campaign['purpose']) },
+    ],
+  });
   const applyTemplate = (key: string) => {
     const template = CAMPAIGN_TEMPLATES.find((item) => item.key === key);
     const current = draft();
@@ -186,18 +194,18 @@ export function BannersPanel(props: { onNotice: (message: string) => void; onErr
 
   return (
     <Show when={campaigns()} fallback={<TableSkeleton columns={6} label="Loading banners" />}>
-      {(list) => (
         <>
           <div class="admin-offers__toolbar">
             <p>The banner at the top of the website, the Dashboard and LXC. It shows between its start and end dates. A top-up bonus also adds the extra credit while it runs.</p>
-            <div class="admin-offers__actions"><Refresh part="dashboard-site-campaigns:list" label="banners" onRefresh={load} /><Show when={canWrite()}><Button size="sm" renderIcon={Add} onClick={newCampaign}>New banner</Button></Show></div>
+            <Show when={canWrite()}><Button size="sm" renderIcon={Add} onClick={newCampaign}>New banner</Button></Show>
           </div>
-          <Show when={list().length} fallback={<InlineNotification kind="info" lowContrast hideCloseButton title="No banners yet" />}>
+          <ListBar id="banners" part="dashboard-site-campaigns:list" label="banners" list={rows} search="Name, text or code" onRefresh={load} />
+          <Show when={rows.rows().length} fallback={<EmptyList label="banners" list={rows} />}>
             <TableContainer>
               <Table size="lg">
                 <TableHead><TableRow><TableHeader>Banner</TableHeader><TableHeader>Purpose</TableHeader><TableHeader>Sites</TableHeader><TableHeader>Runs</TableHeader><TableHeader>Status</TableHeader><TableHeader>Action</TableHeader></TableRow></TableHead>
                 <TableBody>
-                  <For each={list()}>
+                  <For each={rows.rows()}>
                     {(campaign) => (
                       <TableRow>
                         <TableCell><strong>{campaign.label}</strong><br /><small>{campaign.message.en}</small></TableCell>
@@ -303,7 +311,6 @@ export function BannersPanel(props: { onNotice: (message: string) => void; onErr
             <p>The banner disappears from every site and its top-up bonus stops. Bonuses already given stay. To pause it instead, edit it and switch it off.</p>
           </Modal>
         </>
-      )}
     </Show>
   );
 }

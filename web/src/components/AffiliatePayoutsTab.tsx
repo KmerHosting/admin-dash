@@ -1,6 +1,7 @@
-import { createMemo, createSignal, For, Show } from 'solid-js';
+import { createSignal, For, Show } from 'solid-js';
 import { Button, Modal, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextArea, TextInput } from '@/carbon';
 import { affiliateProgramRequest } from '@/lib/api';
+import { createListFilter, EmptyList, ListBar } from './ListBar';
 import { State } from './StatusDot';
 
 // Payout requests of affiliates (dash repo, affiliate-program function, admin_payout_update).
@@ -22,7 +23,7 @@ const FILTERS = [
   { value: 'open', text: 'Open' },
   { value: 'paid', text: 'Paid' },
   { value: 'rejected', text: 'Rejected' },
-  { value: 'all', text: 'All' },
+  { value: 'all', text: 'All statuses' },
 ];
 
 export function AffiliatePayoutsTab(props: {
@@ -30,6 +31,9 @@ export function AffiliatePayoutsTab(props: {
   names: Map<string, { name: string; code: string; email: string }>;
   canWrite: boolean;
   run: (key: string, action: () => Promise<unknown>, done: string) => Promise<boolean>;
+  /** Its name in lib/parts.ts, and how to read it again. */
+  part: string;
+  onRefresh: () => unknown;
   /** Which program the requests belong to; sent with the admin payout actions. */
   program?: PayoutProgram;
 }) {
@@ -40,7 +44,12 @@ export function AffiliatePayoutsTab(props: {
   const [dialog, setDialog] = createSignal<{ payout: PayoutRequest; status: 'paid' | 'rejected' } | null>(null);
   const [reference, setReference] = createSignal('');
   const [note, setNote] = createSignal('');
-  const rows = createMemo(() => props.payouts.filter((item) => filter() === 'all' || (filter() === 'open' ? ['requested', 'processing'].includes(item.status) : item.status === filter())));
+  const ownerOf = (item: PayoutRequest) => props.names.get(item.affiliate_account_id) || (item.user_id ? props.names.get(item.user_id) : undefined);
+  const list = createListFilter(() => props.payouts.filter((item) => filter() === 'all' || (filter() === 'open' ? ['requested', 'processing'].includes(item.status) : item.status === filter())), {
+    text: (item) => [item.reference, ownerOf(item)?.name, ownerOf(item)?.email, item.customerName, item.customerEmail, item.email, item.payout_reference].filter(Boolean).join(' '),
+    facets: [{ id: 'method', all: 'All methods', value: (item) => item.method_kind, text: (value) => KIND[value] || value }],
+  });
+  const rows = list.rows;
   const openTotal = () => props.payouts.filter((item) => ['requested', 'processing'].includes(item.status)).reduce((sum, item) => sum + Number(item.amount_usd_micros || 0), 0);
 
   const submit = async () => {
@@ -58,18 +67,18 @@ export function AffiliatePayoutsTab(props: {
     <>
       <div class="admin-offers__toolbar">
         <p>{`Payout requests from ${noun()}s. ${openTotal() ? `${usd(openTotal())} waiting to be paid.` : 'Nothing waiting.'} Pay the amount with the method shown, then record the payment reference.`}</p>
-        <div class="admin-offers__actions">
-          <Select id={`${program()}-payout-filter`} size="sm" labelText="Show" hideLabel value={filter()} options={FILTERS} onChange={(event) => setFilter(event.currentTarget.value)} />
-        </div>
       </div>
-      <Show when={rows().length} fallback={<p class="admin-empty">No payout request here.</p>}>
+      <ListBar id={`${program()}-payouts`} part={props.part} label="payouts" list={list} search="Person or reference" onRefresh={props.onRefresh}>
+        <Select id={`${program()}-payout-filter`} size="sm" labelText="Status" hideLabel value={filter()} options={FILTERS} onChange={(event) => setFilter(event.currentTarget.value)} />
+      </ListBar>
+      <Show when={rows().length} fallback={<EmptyList label={filter() === 'open' ? 'open payout requests' : 'payout requests'} list={list} />}>
         <TableContainer class="admin-table-container">
           <Table size="lg" aria-label={`${Noun()} payout requests`}>
             <TableHead><TableRow><TableHeader>Requested</TableHeader><TableHeader>{Noun()}</TableHeader><TableHeader>Amount</TableHeader><TableHeader>Pay to</TableHeader><TableHeader>Status</TableHeader><TableHeader /></TableRow></TableHead>
             <TableBody>
               <For each={rows()}>
                 {(item) => {
-                  const owner = () => props.names.get(item.affiliate_account_id) || (item.user_id ? props.names.get(item.user_id) : undefined);
+                  const owner = () => ownerOf(item);
                   const ownerEmail = () => owner()?.email || item.customerEmail || item.email || item.user_id || '';
                   const busyKey = `pay:${item.id}`;
                   return (

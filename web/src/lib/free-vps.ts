@@ -19,7 +19,8 @@ export type HostLoad = {
   cpuPercent: number | null; ramPercent: number | null; swapPercent: number | null; diskPercent: number | null; level: HostLevel;
 };
 export type Capacity = { freeVpsUsed: number; freeVpsMax: number; hosts: HostLoad[] };
-export type Waitlist = { total: number; entries: WaitlistEntry[]; capacity?: Capacity | null };
+/** `total` is everybody, `matching` the people who joined in the period asked for. */
+export type Waitlist = { total: number; matching?: number; entries: WaitlistEntry[]; capacity?: Capacity | null };
 
 export type FreeVpsRequest = {
   id: string; user_id: string; host_id: string; distribution: string; hostname: string;

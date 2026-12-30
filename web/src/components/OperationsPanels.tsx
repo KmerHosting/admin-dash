@@ -1,4 +1,4 @@
-import { createSignal, For, onMount, Show } from 'solid-js';
+import { createMemo, createSignal, For, on, onMount, Show, untrack, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import {
   Add,
@@ -38,6 +38,7 @@ import type {
   AdminPayment,
   AdminProductEvent,
   AdminSupportTicket,
+  TimePoint,
 } from '@/lib/admin-types';
 import { affiliateProgramRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
@@ -46,6 +47,8 @@ import { CarbonBarChart, CarbonDonutChart, CarbonLineChart } from './CarbonDataV
 import { SectionHeading } from './AdminShell';
 import { SupportRatingMark, SupportThreadModal, supportPriority, supportStatusLabel, supportStatusTag } from './SupportThread';
 import { State } from './StatusDot';
+import { bucketMinutes, bucketText, inPeriodText, periodText, timePoints, type PeriodChoice } from '@/lib/period';
+import { PeriodSelect } from './ListBar';
 import { Refresh } from './Refresh';
 import { OverviewSkeleton, TableSkeleton } from './Skeletons';
 
@@ -82,6 +85,7 @@ export type OverviewPart = 'figures' | 'signups' | 'topups' | 'services';
 export function OperationsOverview(props: {
   data: AdminOverviewResponse | null;
   loading: boolean;
+  period: PeriodChoice;
   onRefresh: () => unknown;
   onRefreshPart: (part: OverviewPart) => unknown;
   onCreateCustomer?: () => void;
@@ -98,12 +102,17 @@ export function OperationsOverview(props: {
     >
       {(data) => {
         const overview = () => data().overview;
+        const recent = () => data().period;
+        // The bars wait for the answer of the new period: the points and the period go together.
+        const minutes = createMemo(on(data, () => untrack(props.period.value)));
+        const when = () => inPeriodText(minutes());
+        const points = (rows: TimePoint[]) => timePoints(rows, minutes(), bucketMinutes(minutes())).map((point) => ({ label: point.label, value: Number(point.row?.value ?? 0) }));
         // Same cards as the customer Dashboard home: label and icon, value, then where it leads.
         const summary = () => [
-          { label: 'Customers', value: overview().customers.toLocaleString(), hint: `+${overview().newCustomers14d} in 14 days`, icon: UserMultiple, section: 'users' },
+          { label: 'Customers', value: overview().customers.toLocaleString(), hint: `+${recent().newCustomers.toLocaleString()} ${when()}`, icon: UserMultiple, section: 'users' },
           { label: 'Active services', value: overview().activeServices.toLocaleString(), hint: `${overview().services} total`, icon: Application, section: 'services' },
           { label: 'Account credit', value: usd(overview().availableCreditUsd), hint: 'Across customer balances', icon: Wallet, section: 'debts' },
-          { label: 'Top-ups · 30 days', value: usd(overview().completedTopupUsd30d), hint: `${overview().completedTopups30d} completed`, icon: Receipt, section: 'payments' },
+          { label: 'Top-ups', value: usd(recent().completedTopupUsd), hint: `${recent().completedTopups} completed ${when()}`, icon: Receipt, section: 'payments' },
           { label: 'Renewals · 30 days', value: overview().renewals30d.toLocaleString(), hint: 'Upcoming paid renewals', icon: Renew, section: 'renewals' },
           { label: 'Active sessions', value: overview().activeSessions.toLocaleString(), hint: 'Signed-in customers', icon: Locked, section: 'security' },
           { label: 'Support queue', value: overview().openSupportTickets.toLocaleString(), hint: 'Requests not closed', icon: Email, section: 'support' },
@@ -112,8 +121,8 @@ export function OperationsOverview(props: {
 
         const attention = () => [
           { label: 'Open support requests', hint: 'Waiting for an answer or not closed', value: overview().openSupportTickets, section: 'support' },
-          { label: 'Failed top-ups', hint: 'Last 30 days', value: overview().failedTopups30d, section: 'paymentsHealth' },
-          { label: 'Warning events', hint: 'Last 30 days', value: overview().warningEvents30d, section: 'events' },
+          { label: 'Failed top-ups', hint: periodText(minutes()), value: recent().failedTopups, section: 'paymentsHealth' },
+          { label: 'Warning events', hint: periodText(minutes()), value: recent().warningEvents, section: 'events' },
           { label: 'Suspended customers', hint: 'Cannot use their services', value: overview().suspendedCustomers, section: 'users' },
         ];
         const balances = () => [
@@ -133,10 +142,12 @@ export function OperationsOverview(props: {
                 </div>
                 <div class="home-hero__actions">
                   <Show when={props.onCreateCustomer}>{(create) => <Button size="sm" renderIcon={Add} onClick={() => create()()}>Create customer</Button>}</Show>
+                  <PeriodSelect id="overview-period" period={props.period} />
                   <Refresh part="/admin/overview" label="the whole overview" onRefresh={() => props.onRefresh()} />
                 </div>
               </div>
             </Column>
+            <Column sm={4} md={8} lg={16} class="home-cell"><div class="zone-head"><h3>Key figures</h3>{part('figures', 'the key figures')}</div></Column>
 
             <For each={summary()}>
               {(kpi) => (
@@ -159,8 +170,8 @@ export function OperationsOverview(props: {
                 <SectionHeading title="Platform activity" description="Registrations, payments and the service inventory, from the live central database." />
                 <div class="home-charts">
                   <div class="home-charts__grid">
-                    <CarbonLineChart wide action={part('signups', 'new customers')} title="New customers" description="Registrations during the last 14 days." items={data().charts.signups} />
-                    <CarbonLineChart wide action={part('topups', 'completed top-ups')} title="Completed top-ups" description="USD account-credit payments completed." items={data().charts.topups.map((item) => ({ label: item.label, value: item.valueUsd }))} valueFormatter={usd} />
+                    <CarbonLineChart wide action={part('signups', 'new customers')} title="New customers" description={`Registrations ${when()}, per ${bucketText(bucketMinutes(minutes()))}.`} items={points(data().charts.signupSeries)} />
+                    <CarbonLineChart wide action={part('topups', 'completed top-ups')} title="Completed top-ups" description={`USD account-credit payments completed ${when()}, per ${bucketText(bucketMinutes(minutes()))}.`} items={points(data().charts.topupSeries)} valueFormatter={usd} />
                     <CarbonDonutChart action={part('services', 'services by type')} title="Services by type" description="Current service inventory." items={data().charts.servicesByType.map((item) => ({ label: label(item.label), value: item.value }))} centerLabel="Services" centerValue={overview().services} />
                     <CarbonBarChart action={part('figures', 'the figures')} title="Needs attention" description="Signals that may require a review." items={attention().map((item) => ({ label: item.label, value: item.value }))} />
                   </div>
@@ -169,8 +180,7 @@ export function OperationsOverview(props: {
             </Column>
             <Column sm={4} md={8} lg={6} class="home-cell home-side-column">
               <Layer withBackground class="dash-section home-side">
-                <div class="admin-side-refresh">{part('figures', 'needs attention')}</div>
-                <ContainedList label="Needs attention" kind="disclosed" class="home-list">
+                <ContainedList label="Needs attention" action={part('figures', 'needs attention')} kind="disclosed" class="home-list">
                   <For each={attention()}>
                     {(item) => (
                       <ContainedListItem onClick={() => props.onNavigate(item.section)} action={<Tag size="sm" type={item.value ? 'red' : 'cool-gray'}>{item.value.toLocaleString()}</Tag>}>
@@ -182,8 +192,7 @@ export function OperationsOverview(props: {
                 <Button kind="ghost" size="sm" renderIcon={Warning} onClick={() => props.onNavigate('paymentsHealth')}>Payments health</Button>
               </Layer>
               <Layer withBackground class="dash-section home-side">
-                <div class="admin-side-refresh">{part('figures', 'balances')}</div>
-                <ContainedList label="Balances" kind="disclosed" class="home-list">
+                <ContainedList label="Balances" action={part('figures', 'balances')} kind="disclosed" class="home-list">
                   <For each={balances()}>
                     {(item) => (
                       <ContainedListItem onClick={() => props.onNavigate(item.section)} action={<Tag size="sm" type="cool-gray">{item.value}</Tag>}>
@@ -294,34 +303,38 @@ function ReferralPayouts(props: { onNotice: (message: string) => void; onError: 
   const names = new Map<string, { name: string; code: string; email: string }>();
   return (
     <Show when={payouts()} fallback={<TableSkeleton columns={6} rows={3} label="Loading the payouts" />}>
-      {(list) => <><div class="admin-panel-tools"><Refresh part="admin_payouts" label="payouts" onRefresh={load} /></div><AffiliatePayoutsTab program="referral" payouts={list()} names={names} canWrite={canWrite()} run={run} /></>}
+      {(list) => <AffiliatePayoutsTab program="referral" part="admin_payouts" onRefresh={load} payouts={list()} names={names} canWrite={canWrite()} run={run} />}
     </Show>
   );
 }
 
-export function ReferralsPanel(props: { affiliates: AdminAffiliate[]; onNotice: (message: string) => void; onError: (message: string) => void }) {
+export function ReferralsPanel(props: { affiliates: AdminAffiliate[]; bar: JSX.Element; rows: (table: () => JSX.Element) => JSX.Element; onNotice: (message: string) => void; onError: (message: string) => void }) {
+  const table = () => (
+    <TableContainer class="admin-table-container">
+      <Table size="lg" aria-label="Referral accounts">
+        <TableHead><TableRow>
+          <TableHeader>Referrer</TableHeader><TableHeader>Code</TableHeader><TableHeader>Rate</TableHeader><TableHeader>Referrals</TableHeader><TableHeader>Pending</TableHeader><TableHeader>Available</TableHeader><TableHeader>Paid</TableHeader><TableHeader>Status</TableHeader>
+        </TableRow></TableHead>
+        <TableBody>
+          <For each={props.affiliates}>
+            {(item) => (
+              <TableRow>
+                <TableCell><strong>{item.customerEmail || item.user_id}</strong><Show when={item.customerName}><br /><small>{item.customerName}</small></Show></TableCell>
+                <TableCell>{item.referral_code}</TableCell><TableCell>{(Number(item.commission_bps || 0) / 100).toFixed(2)}%</TableCell>
+                <TableCell>{item.referrals}</TableCell><TableCell>{usdMicros(item.pendingMicros)}</TableCell><TableCell>{usdMicros(item.availableMicros)}</TableCell><TableCell>{usdMicros(item.paidMicros)}</TableCell>
+                <TableCell><State type={statusType(item.status)}>{item.status}</State></TableCell>
+              </TableRow>
+            )}
+          </For>
+        </TableBody>
+      </Table>
+    </TableContainer>
+  );
   return (
     <Tabs label="Referral program" titles={['Referrers', 'Payouts']} class="hosting-manage__tabs" panelClass="hosting-manage__panel">
       <TabPanel>
-        <TableContainer class="admin-table-container">
-          <Table size="lg" aria-label="Referral accounts">
-            <TableHead><TableRow>
-              <TableHeader>Referrer</TableHeader><TableHeader>Code</TableHeader><TableHeader>Rate</TableHeader><TableHeader>Referrals</TableHeader><TableHeader>Pending</TableHeader><TableHeader>Available</TableHeader><TableHeader>Paid</TableHeader><TableHeader>Status</TableHeader>
-            </TableRow></TableHead>
-            <TableBody>
-              <For each={props.affiliates}>
-                {(item) => (
-                  <TableRow>
-                    <TableCell><strong>{item.customerEmail || item.user_id}</strong><Show when={item.customerName}><br /><small>{item.customerName}</small></Show></TableCell>
-                    <TableCell>{item.referral_code}</TableCell><TableCell>{(Number(item.commission_bps || 0) / 100).toFixed(2)}%</TableCell>
-                    <TableCell>{item.referrals}</TableCell><TableCell>{usdMicros(item.pendingMicros)}</TableCell><TableCell>{usdMicros(item.availableMicros)}</TableCell><TableCell>{usdMicros(item.paidMicros)}</TableCell>
-                    <TableCell><State type={statusType(item.status)}>{item.status}</State></TableCell>
-                  </TableRow>
-                )}
-              </For>
-            </TableBody>
-          </Table>
-        </TableContainer>
+        {props.bar}
+        {props.rows(table)}
       </TabPanel>
       <TabPanel>
         <ReferralPayouts onNotice={props.onNotice} onError={props.onError} />

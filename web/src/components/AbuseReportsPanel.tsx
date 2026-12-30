@@ -1,11 +1,11 @@
-import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
-import { Button, InlineNotification, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextArea } from '@/carbon';
+import { batch, createEffect, createMemo, createSignal, For, on, Show } from 'solid-js';
+import { Button, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextArea } from '@/carbon';
 import { categoryLabel, defang, kindLabel, reportOwners, reportTone, REPORT_STATUS_LABELS, type AbuseReport, type AbuseReportDetail, type ReportStatus } from '@/lib/abuse-reports';
 import { dataToolsRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
+import { ANY_TIME, createPeriod } from '@/lib/period';
 import { StatusDot } from './StatusDot';
-import { TableSkeleton } from './Skeletons';
-import { Refresh } from './Refresh';
+import { createListFilter, createZone, EmptyList, ListBar, Pager, ZoneRows } from './ListBar';
 
 // Abuse reports sent with the form of kmerhosting.com. A decision only changes the report: nothing
 // is suspended and nobody gets an email. Loaded once when the page opens, then with Refresh.
@@ -15,27 +15,30 @@ const errorText = (reason: unknown, fallback: string) => (reason instanceof Erro
 const dateTime = (value: string) => new Date(value).toLocaleString();
 
 export function AbuseReportsPanel(props: { onNotice: (message: string) => void; onError: (message: string) => void; onOpenCustomer: (userId: string) => void; onNewCount: (count: number) => void }) {
-  const [data, setData] = createSignal<Page | null>(null);
   const [status, setStatus] = createSignal('open');
   const [page, setPage] = createSignal(1);
   const [busy, setBusy] = createSignal(false);
   const [detail, setDetail] = createSignal<AbuseReportDetail | null>(null);
   let changed = false;
 
-  const load = async () => {
-    setBusy(true);
-    try {
-      const result = await dataToolsRequest<Page>('admin_abuse_reports', { status: status(), page: page() });
-      setData(result);
-      props.onNewCount(result.newCount);
-    } catch (error) {
-      props.onError(errorText(error, 'Unable to load the abuse reports.'));
-      if (!data()) setData({ reports: [], total: 0, page: 1, pageSize: 50, newCount: 0 });
-    } finally { setBusy(false); }
-  };
-  onMount(() => { void load(); });
+  // Open reports of any date first, so that none is forgotten because of the period.
+  const period = createPeriod('abuse-reports', { start: ANY_TIME });
+  const zone = createZone({
+    read: () => dataToolsRequest<Page>('admin_abuse_reports', { status: status(), page: page(), ...period.range() }),
+    when: () => `${status()} ${page()} ${period.value()}`, onError: props.onError, message: 'Unable to load the abuse reports.',
+  });
+  const data = zone.data;
+  const load = zone.load;
+  createEffect(on(data, (next) => { if (next) props.onNewCount(next.newCount); }));
+  createEffect(on(period.value, () => setPage(1), { defer: true }));
   const pages = createMemo(() => Math.max(1, Math.ceil((data()?.total || 0) / (data()?.pageSize || 50))));
-  const go = (next: number) => { setPage(next); void load(); };
+  const list = createListFilter(() => data()?.reports ?? [], {
+    text: (r) => [r.reference, categoryLabel(r.category), ...r.targets, ...reportOwners(r.matches).map((o) => o.email)].join(' '),
+    facets: [
+      { id: 'category', all: 'All categories', value: (r) => r.category, text: categoryLabel },
+      { id: 'match', all: 'Matched or not', value: (r) => (r.matches.length ? 'yes' : 'no'), text: (value) => (value === 'yes' ? 'One of our services' : 'No match') },
+    ],
+  });
 
   const open = async (id: string) => {
     setBusy(true);
@@ -49,22 +52,19 @@ export function AbuseReportsPanel(props: { onNotice: (message: string) => void; 
   };
 
   return (
-    <Show when={data()} fallback={<TableSkeleton columns={6} label="Loading abuse reports" />}>
-      {(current) => (
         <Show when={detail()} keyed fallback={
           <>
-            <div class="admin-filters lxc-filters">
-              <Select id="report-status" labelText="Status" size="md" value={status()} options={[{ value: 'open', text: 'Open (new and in progress)' }, { value: '', text: 'All' }, ...Object.entries(REPORT_STATUS_LABELS).map(([value, text]) => ({ value, text }))]} onChange={(event) => { setStatus(event.currentTarget.value); go(1); }} />
-              <Refresh part="admin_abuse_reports" label="abuse reports" onRefresh={load} />
-            </div>
-            <Show when={current().reports.length} fallback={<InlineNotification kind="success" lowContrast hideCloseButton title="No report to show" />}>
+            <ListBar id="reports" part="admin_abuse_reports" label="abuse reports" period={period} list={list} search="Reference, address or customer" onRefresh={load}>
+              <Select id="report-status" labelText="Status" hideLabel size="sm" value={status()} options={[{ value: 'open', text: 'Open (new and in progress)' }, { value: '', text: 'All statuses' }, ...Object.entries(REPORT_STATUS_LABELS).map(([value, text]) => ({ value, text }))]} onChange={(event) => { const next = event.currentTarget.value; batch(() => { setStatus(next); setPage(1); }); }} />
+            </ListBar>
+            <ZoneRows zone={zone} columns={6} label="abuse reports" empty={!list.rows().length} emptyList={<EmptyList label={status() === 'open' ? 'open reports' : 'reports'} good period={period} list={list} />}>
               <TableContainer>
                 <Table aria-label="Abuse reports">
                   <TableHead>
                     <TableRow><TableHeader>Report</TableHeader><TableHeader>Reported addresses</TableHeader><TableHeader>Service and customer</TableHeader><TableHeader>Status</TableHeader><TableHeader>Received</TableHeader><TableHeader /></TableRow>
                   </TableHead>
                   <TableBody>
-                    <For each={current().reports}>
+                    <For each={list.rows()}>
                       {(r) => (
                         <TableRow class={r.status === 'new' ? 'abuse-row--unread' : undefined}>
                           <TableCell><strong>{categoryLabel(r.category)}</strong><span class="table-secondary">{r.reference}</span></TableCell>
@@ -84,14 +84,8 @@ export function AbuseReportsPanel(props: { onNotice: (message: string) => void; 
                   </TableBody>
                 </Table>
               </TableContainer>
-            </Show>
-            <Show when={pages() > 1 || page() > 1}>
-              <div class="lxc-tools__status">
-                <Button kind="ghost" size="sm" disabled={busy() || page() <= 1} onClick={() => go(page() - 1)}>Previous</Button>
-                <span>Page {page()} of {pages()}</span>
-                <Button kind="ghost" size="sm" disabled={busy() || page() >= pages()} onClick={() => go(page() + 1)}>Next</Button>
-              </div>
-            </Show>
+            </ZoneRows>
+            <Pager page={page()} pages={pages()} busy={zone.loading()} onPage={setPage} />
           </>
         }>
           {(report) => (
@@ -99,8 +93,6 @@ export function AbuseReportsPanel(props: { onNotice: (message: string) => void; 
               onSaved={(next, newCount, message) => { changed = true; setDetail(next); props.onNewCount(newCount); props.onNotice(message); }} />
           )}
         </Show>
-      )}
-    </Show>
   );
 }
 

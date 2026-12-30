@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
+import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, Show } from 'solid-js';
 import { Button, InlineNotification, Search, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextArea, TextInput } from '@/carbon';
 import {
   CHANNEL_LABELS, addressLabel, companyDomain, hasAddress, mailboxLabel, routeLabel, serviceLabel, splitQuote, STATE_LABELS, stateTone, waiting,
@@ -6,10 +6,11 @@ import {
 } from '@/lib/customer-messages';
 import { dataToolsRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
+import { ANY_TIME, createPeriod } from '@/lib/period';
+import { Refresh } from './Refresh';
 import { StatusDot } from './StatusDot';
 import { SupportThreadModal } from './SupportThread';
-import { TableSkeleton } from './Skeletons';
-import { Refresh } from './Refresh';
+import { createZone, EmptyList, ListBar, Pager, ZoneRows } from './ListBar';
 
 // Every customer conversation: tickets, abuse reports and the emails of our mailboxes. This page only
 // follows them. The answer is written in the ticket or in the mailbox and is recognised within a minute.
@@ -23,33 +24,31 @@ const errorText = (reason: unknown, fallback: string) => (reason instanceof Erro
 const dateTime = (value: string) => new Date(value).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 export function MessagesPanel(props: { onNotice: (message: string) => void; onError: (message: string) => void; onOpenCustomer: (userId: string) => void; onOpenReports: () => void; onWaiting: (count: Waiting) => void }) {
-  const [data, setData] = createSignal<ConversationPage | null>(null);
   const [state, setState] = createSignal<ConversationState | ''>('to_answer');
   const [channel, setChannel] = createSignal<Channel | ''>('');
+  const [text, setText] = createSignal('');
   const [query, setQuery] = createSignal('');
   const [page, setPage] = createSignal(1);
   const [busy, setBusy] = createSignal(false);
   const [detail, setDetail] = createSignal<ConversationDetail | null>(null);
-  let request = 0;
   let typing: number | undefined;
+  onCleanup(() => window.clearTimeout(typing));
 
-  const load = async () => {
-    const mine = ++request;
-    setBusy(true);
-    try {
-      const result = await dataToolsRequest<ConversationPage>('admin_messages', { state: state(), channel: channel(), query: query().trim(), page: page() });
-      if (mine !== request) return; // an older answer never replaces a newer one
-      setData(result);
-      props.onWaiting(result);
-    } catch (error) {
-      if (mine !== request) return;
-      props.onError(errorText(error, 'Unable to load the messages.'));
-      if (!data()) setData({ conversations: [], counts: { to_answer: 0, answered: 0, done: 0, hidden: 0 }, waiting: 0, overdue: 0, page: 1, pageSize: 50 });
-    } finally { if (mine === request) setBusy(false); }
-  };
-  onMount(() => { void load(); });
-  const go = (next: number) => { setPage(next); void load(); };
-  const search = (value: string) => { setQuery(value); window.clearTimeout(typing); typing = window.setTimeout(() => go(1), 350); };
+  // Messages to answer of any date first, so that no customer who waits is hidden by the period.
+  const period = createPeriod('messages', { start: ANY_TIME });
+  const zone = createZone({
+    read: () => dataToolsRequest<ConversationPage>('admin_messages', { state: state(), channel: channel(), query: query(), page: page(), ...period.range() }),
+    when: () => JSON.stringify([state(), channel(), query(), page(), period.value()]), onError: props.onError, message: 'Unable to load the messages.',
+  });
+  const data = zone.data;
+  const load = zone.load;
+  createEffect(on(data, (next) => { if (next) props.onWaiting(next); }));
+  createEffect(on(period.value, () => setPage(1), { defer: true }));
+  /** One request when the typing stops, not one per letter. */
+  const search = (value: string) => { setText(value); window.clearTimeout(typing); typing = window.setTimeout(() => batch(() => { setQuery(value.trim()); setPage(1); }), 350); };
+  const filtered = () => Boolean(channel() || query());
+  const clear = () => { window.clearTimeout(typing); batch(() => { setText(''); setQuery(''); setChannel(''); setPage(1); }); };
+  const count = (value: ConversationState) => data()?.counts[value] ?? 0;
   const total = createMemo(() => { const c = data()?.counts; const s = state(); return !c ? 0 : s ? c[s] : c.to_answer + c.answered + c.done; });
   const pages = createMemo(() => Math.max(1, Math.ceil(total() / (data()?.pageSize || 50))));
 
@@ -60,25 +59,26 @@ export function MessagesPanel(props: { onNotice: (message: string) => void; onEr
   };
 
   return (
-    <Show when={data()} fallback={<TableSkeleton columns={5} label="Loading messages" />}>
-      {(current) => (
         <Show when={detail()} keyed fallback={
           <>
-            <div class="list-filters lxc-filters">
-              <Search id="messages-search" labelText="Search by name, email, subject or ticket number" placeholder="Name, email, subject or ticket number" size="md" value={query()} onValue={search} />
-              <Select id="messages-state" labelText="State" size="md" value={state()} options={[...STATES.map((value) => ({ value, text: `${STATE_LABELS[value]} (${current().counts[value]})` })), { value: '', text: 'All' }]} onChange={(event) => { setState(event.currentTarget.value as ConversationState | ''); go(1); }} />
-              <Select id="messages-channel" labelText="Source" size="md" value={channel()} options={[{ value: '', text: 'All sources' }, ...Object.entries(CHANNEL_LABELS).map(([value, text]) => ({ value, text }))]} onChange={(event) => { setChannel(event.currentTarget.value as Channel | ''); go(1); }} />
-              <Refresh part="admin_messages" label="messages" onRefresh={load} />
-            </div>
+            <ListBar id="messages" part="admin_messages" label="messages" period={period} count={data() ? total() : null} onRefresh={load}>
+              <Search id="messages-search" labelText="Search by name, email, subject or ticket number" placeholder="Name, email, subject or ticket number" size="sm" value={text()} onValue={search} />
+              <Select id="messages-state" labelText="State" hideLabel size="sm" value={state()} options={[...STATES.map((value) => ({ value, text: `${STATE_LABELS[value]} (${count(value)})` })), { value: '', text: 'All states' }]} onChange={(event) => { const next = event.currentTarget.value as ConversationState | ''; batch(() => { setState(next); setPage(1); }); }} />
+              <Select id="messages-channel" labelText="Source" hideLabel size="sm" value={channel()} options={[{ value: '', text: 'All sources' }, ...Object.entries(CHANNEL_LABELS).map(([value, text]) => ({ value, text }))]} onChange={(event) => { const next = event.currentTarget.value as Channel | ''; batch(() => { setChannel(next); setPage(1); }); }} />
+            </ListBar>
             <Show when={state() === 'hidden'}><p class="table-secondary message-hint">Newsletters, spam and senders marked as "not a customer". Look here when an email seems to be missing.</p></Show>
-            <Show when={current().conversations.length} fallback={<InlineNotification kind="success" lowContrast hideCloseButton title={state() === 'to_answer' && !query() && !channel() ? 'Every customer has an answer' : 'No conversation to show'} />}>
+            <ZoneRows zone={zone} columns={5} label="messages" empty={!data()?.conversations.length} emptyList={
+              <Show when={state() === 'to_answer' && !filtered() && period.value() === ANY_TIME} fallback={<EmptyList label="messages" period={period} list={{ active: filtered, clear, total: () => (filtered() ? 1 : 0) }} />}>
+                <InlineNotification kind="success" lowContrast hideCloseButton title="Every customer has an answer" />
+              </Show>
+            }>
               <TableContainer>
                 <Table aria-label="Customer messages">
                   <TableHead>
                     <TableRow><TableHeader>Customer</TableHeader><TableHeader>Message</TableHeader><TableHeader>Source</TableHeader><TableHeader>State</TableHeader><TableHeader>Last message</TableHeader><TableHeader /></TableRow>
                   </TableHead>
                   <TableBody>
-                    <For each={current().conversations}>
+                    <For each={data()?.conversations}>
                       {(c) => (
                         <TableRow class={c.state === 'to_answer' ? 'abuse-row--unread' : undefined}>
                           <TableCell class="message-customer"><strong>{c.name || addressLabel(c.address)}</strong><Show when={c.name}><span class="table-secondary">{addressLabel(c.address)}</span></Show></TableCell>
@@ -93,14 +93,8 @@ export function MessagesPanel(props: { onNotice: (message: string) => void; onEr
                   </TableBody>
                 </Table>
               </TableContainer>
-            </Show>
-            <Show when={pages() > 1 || page() > 1}>
-              <div class="lxc-tools__status">
-                <Button kind="ghost" size="sm" disabled={busy() || page() <= 1} onClick={() => go(page() - 1)}>Previous</Button>
-                <span>Page {page()} of {pages()}</span>
-                <Button kind="ghost" size="sm" disabled={busy() || page() >= pages()} onClick={() => go(page() + 1)}>Next</Button>
-              </div>
-            </Show>
+            </ZoneRows>
+            <Pager page={page()} pages={pages()} busy={zone.loading()} onPage={setPage} />
           </>
         }>
           {(shown) => (
@@ -108,8 +102,6 @@ export function MessagesPanel(props: { onNotice: (message: string) => void; onEr
               onChanged={(next, message) => { setDetail(next); if (next.waiting !== undefined) props.onWaiting({ waiting: next.waiting, overdue: next.overdue || 0 }); props.onNotice(message); }} />
           )}
         </Show>
-      )}
-    </Show>
   );
 }
 

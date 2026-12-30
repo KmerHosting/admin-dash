@@ -1,9 +1,8 @@
-import { createSignal, For, onMount, Show } from 'solid-js';
+import { createSignal, For } from 'solid-js';
 import { InlineNotification, NumberInput, RadioButton, RadioButtonGroup, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Toggle } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
-import { TableSkeleton } from './Skeletons';
-import { Refresh } from './Refresh';
+import { createListFilter, createZone, EmptyList, ListBar, ZoneRows } from './ListBar';
 
 // LXC hosts: which servers customers can order on, their order in the picker and how full they are.
 // Changes apply to the LXC portal within about 30 seconds (admin-data-tools function).
@@ -34,18 +33,17 @@ function Bar(props: { label: string; used: number; max: number; unit?: string })
 
 export function LxcHostsPanel(props: { onNotice: (message: string) => void; onError: (message: string) => void }) {
   const canWrite = useCanWrite();
-  const [hosts, setHosts] = createSignal<Host[] | null>(null);
   const [busy, setBusy] = createSignal(false);
 
-  const load = async () => {
-    try {
-      setHosts((await dataToolsRequest<{ hosts: Host[] }>('admin_lxc_hosts')).hosts);
-    } catch (error) {
-      props.onError(error instanceof Error ? error.message : 'Unable to load the hosts.');
-      setHosts([]);
-    }
-  };
-  onMount(() => { void load(); });
+  const zone = createZone({ read: async () => (await dataToolsRequest<{ hosts: Host[] }>('admin_lxc_hosts')).hosts, onError: props.onError, message: 'Unable to load the hosts.' });
+  const load = zone.load;
+  const list = createListFilter(() => zone.data() ?? [], {
+    text: (host) => `${host.name} ${host.id} ${host.publicIpv4}`,
+    facets: [
+      { id: 'status', all: 'All statuses', value: (host) => host.status, text: (value) => STATUS_OPTIONS.find((item) => item.value === value)?.text ?? value },
+      { id: 'enabled', all: 'Enabled or not', value: (host) => (host.enabled ? 'yes' : 'no'), text: (value) => (value === 'yes' ? 'Enabled' : 'Disabled') },
+    ],
+  });
 
   const update = async (host: Host, change: Record<string, unknown>, done: string) => {
     setBusy(true);
@@ -63,12 +61,10 @@ export function LxcHostsPanel(props: { onNotice: (message: string) => void; onEr
 
   const locked = () => busy() || !canWrite();
   return (
-    <Show when={hosts()} fallback={<TableSkeleton columns={6} label="Loading hosts" />}>
-      {(list) => (
         <>
           <InlineNotification kind="info" lowContrast hideCloseButton title="Orders never move to another host" subtitle="Customers pick a host when ordering. The default host is preselected. A host in maintenance cannot be chosen; a disabled host is hidden." />
-          <div class="admin-panel-tools"><Refresh part="admin_lxc_hosts" label="LXC hosts" onRefresh={load} /></div>
-          <Show when={list().length} fallback={<InlineNotification kind="info" lowContrast hideCloseButton title="No LXC hosts found" />}>
+          <ListBar id="hosts" part="admin_lxc_hosts" label="LXC hosts" list={list} search="Name, ID or IP" onRefresh={load} />
+          <ZoneRows zone={zone} columns={6} label="hosts" empty={!list.rows().length} emptyList={<EmptyList label="LXC hosts" list={list} />}>
             <TableContainer>
               <Table aria-label="LXC hosts">
                 <TableHead>
@@ -78,7 +74,7 @@ export function LxcHostsPanel(props: { onNotice: (message: string) => void; onEr
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  <For each={list()}>
+                  <For each={list.rows()}>
                     {(host) => (
                       <TableRow>
                         <TableCell><strong>{host.name}</strong><span class="table-secondary">{host.id} · {host.publicIpv4}</span></TableCell>
@@ -98,7 +94,7 @@ export function LxcHostsPanel(props: { onNotice: (message: string) => void; onEr
                           <NumberInput id={`host-order-${host.id}`} label={`Order of ${host.name}`} hideLabel size="sm" min={0} max={10000} value={host.sortOrder} disabled={locked()} onValue={(value) => { const next = Number(value); if (Number.isInteger(next) && next !== host.sortOrder) void update(host, { sortOrder: next }, 'order updated'); }} />
                         </TableCell>
                         <TableCell>
-                          <RadioButtonGroup name="lxc-default-host" legendText="Default host" class="host-default" valueSelected={list().find((item) => item.isDefault)?.id} onChange={(value) => { if (value === host.id && !locked()) void update(host, { isDefault: true }, 'now the default host'); }}>
+                          <RadioButtonGroup name="lxc-default-host" legendText="Default host" class="host-default" valueSelected={(zone.data() ?? []).find((item) => item.isDefault)?.id} onChange={(value) => { if (value === host.id && !locked()) void update(host, { isDefault: true }, 'now the default host'); }}>
                             <RadioButton id={`host-default-${host.id}`} value={host.id} labelText={host.isDefault ? 'Default' : 'Make default'} disabled={locked() || !host.enabled} />
                           </RadioButtonGroup>
                         </TableCell>
@@ -108,9 +104,7 @@ export function LxcHostsPanel(props: { onNotice: (message: string) => void; onEr
                 </TableBody>
               </Table>
             </TableContainer>
-          </Show>
+          </ZoneRows>
         </>
-      )}
-    </Show>
   );
 }

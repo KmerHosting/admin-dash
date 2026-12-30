@@ -1,9 +1,9 @@
-import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { batch, createEffect, createSignal, For, on, onCleanup, Show } from 'solid-js';
 import { Button, InlineNotification, Search, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextInput } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
-import { TableSkeleton } from './Skeletons';
-import { Refresh } from './Refresh';
+import { ANY_TIME, createPeriod } from '@/lib/period';
+import { createZone, EmptyList, ListBar, Pager, ZoneRows } from './ListBar';
 
 // Signup email guard: domains refused at signup (disposable and temporary email services).
 // The rule runs in the Supabase Auth "before user created" hook; subdomains match too.
@@ -13,22 +13,22 @@ type Page = { domains: Domain[]; total: number; page: number; pageSize: number }
 
 export function BlockedDomainsPanel(props: { onNotice: (message: string) => void; onError: (message: string) => void }) {
   const canWrite = useCanWrite();
-  const [data, setData] = createSignal<Page | null>(null);
+  const [text, setText] = createSignal('');
   const [search, setSearch] = createSignal('');
   const [page, setPage] = createSignal(0);
   const [domain, setDomain] = createSignal('');
   const [reason, setReason] = createSignal('');
   const [busy, setBusy] = createSignal(false);
 
-  const load = async () => {
-    try {
-      setData(await dataToolsRequest<Page>('admin_blocked_domains', { search: search(), page: page() }));
-    } catch (error) {
-      props.onError(error instanceof Error ? error.message : 'Unable to load blocked domains.');
-      setData({ domains: [], total: 0, page: 0, pageSize: 50 });
-    }
-  };
-  onMount(() => { void load(); });
+  // The whole list of domains: it is a setting, not a feed.
+  const period = createPeriod('blocked-domains', { start: ANY_TIME });
+  const zone = createZone({
+    read: () => dataToolsRequest<Page>('admin_blocked_domains', { search: search(), page: page(), ...period.range() }),
+    when: () => JSON.stringify([search(), page(), period.value()]), onError: props.onError, message: 'Unable to load blocked domains.',
+  });
+  const data = zone.data;
+  const load = zone.load;
+  createEffect(on(period.value, () => setPage(0), { defer: true }));
   // One request when the typing stops, not one per letter.
   let typing: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(typing));
@@ -64,21 +64,17 @@ export function BlockedDomainsPanel(props: { onNotice: (message: string) => void
           <Button type="submit" size="sm" disabled={busy() || !domain().trim()}>Block domain</Button>
         </form>
       </Show>
-      <div class="list-filters">
-        <Search labelText="Search domains" placeholder="Search domains" size="sm" value={search()} onValue={(value) => { setSearch(value); setPage(0); clearTimeout(typing); typing = setTimeout(() => void load(), 350); }} />
-        <Refresh part="admin_blocked_domains" label="blocked domains" onRefresh={load} />
-      </div>
-      <Show when={data()} fallback={<TableSkeleton columns={4} label="Loading blocked domains" />}>
-        {(current) => (
-          <>
-            <p class="table-secondary">{current().total} blocked domain{current().total === 1 ? '' : 's'}</p>
+      <ListBar id="blocked-domains" part="admin_blocked_domains" label="blocked domains" period={period} count={data()?.total ?? null} onRefresh={load}>
+        <Search id="blocked-domains-search" labelText="Search domains" placeholder="Search domains" size="sm" value={text()} onValue={(value) => { setText(value); clearTimeout(typing); typing = setTimeout(() => batch(() => { setSearch(value.trim()); setPage(0); }), 350); }} />
+      </ListBar>
+      <ZoneRows zone={zone} columns={4} label="blocked domains" empty={!data()?.domains.length} emptyList={<EmptyList label="blocked domains" period={period} list={{ active: () => Boolean(search()), total: () => (search() ? 1 : 0), clear: () => batch(() => { setText(''); setSearch(''); setPage(0); }) }} />}>
             <TableContainer>
               <Table aria-label="Blocked signup domains">
                 <TableHead>
                   <TableRow><TableHeader>Domain</TableHeader><TableHeader>Reason</TableHeader><TableHeader>Added</TableHeader><TableHeader>Action</TableHeader></TableRow>
                 </TableHead>
                 <TableBody>
-                  <For each={current().domains}>
+                  <For each={data()?.domains}>
                     {(row) => (
                       <TableRow>
                         <TableCell><strong>{row.domain}</strong></TableCell>
@@ -93,16 +89,8 @@ export function BlockedDomainsPanel(props: { onNotice: (message: string) => void
                 </TableBody>
               </Table>
             </TableContainer>
-            <Show when={pages() > 1}>
-              <div class="admin-offers__toolbar">
-                <Button kind="ghost" size="sm" disabled={page() === 0} onClick={() => { setPage(page() - 1); void load(); }}>Previous</Button>
-                <span>Page {page() + 1} of {pages()}</span>
-                <Button kind="ghost" size="sm" disabled={page() + 1 >= pages()} onClick={() => { setPage(page() + 1); void load(); }}>Next</Button>
-              </div>
-            </Show>
-          </>
-        )}
-      </Show>
+            <Pager page={page() + 1} pages={pages()} busy={zone.loading()} onPage={(next) => setPage(next - 1)} />
+      </ZoneRows>
     </>
   );
 }

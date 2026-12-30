@@ -1,9 +1,9 @@
-import { createSignal, For, onMount, Show } from 'solid-js';
-import { InlineNotification, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/carbon';
+import { For, Show } from 'solid-js';
+import { Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
+import { createPeriod } from '@/lib/period';
+import { createListFilter, createZone, EmptyList, ListBar, ZoneRows } from './ListBar';
 import { TruncationNotice } from './ListTools';
-import { TableSkeleton } from './Skeletons';
-import { Refresh } from './Refresh';
 
 // Suspended accounts leave every waitlist by themselves (database rule). This is the trace that stays.
 
@@ -20,32 +20,29 @@ const formatDate = (value: string | null) => (value ? new Intl.DateTimeFormat('e
 const why = (row: Removal) => (row.reason === 'suspended_later' ? 'Account suspended while waiting' : `Suspended account tried to ${row.kind === 'request' ? 'send a request' : 'join'}`);
 
 export function WaitlistRemovalsPanel(props: { onError: (message: string) => void; onOpenCustomer: (userId: string) => void }) {
-  const [data, setData] = createSignal<Answer | null>(null);
-  const load = async () => {
-    try {
-      setData(await dataToolsRequest<Answer>('admin_waitlist_removals', {}));
-    } catch (error) {
-      props.onError(error instanceof Error ? error.message : 'Unable to load the people removed automatically.');
-      if (!data()) setData({ removals: [], total: 0 });
-    }
-  };
-  onMount(() => { void load(); });
+  const period = createPeriod('waitlist-removals');
+  const zone = createZone<Answer>({ read: () => dataToolsRequest<Answer>('admin_waitlist_removals', period.range()), when: period.value, onError: props.onError, message: 'Unable to load the people removed automatically.' });
+  const rows = () => zone.data()?.removals ?? [];
+  const list = createListFilter(rows, {
+    text: (row) => `${row.email} ${PRODUCTS[row.product] || row.product} ${why(row)}`,
+    facets: [
+      { id: 'product', all: 'All products', value: (row) => row.product, text: (value) => PRODUCTS[value] || value },
+      { id: 'kind', all: 'Waitlist and requests', value: (row) => row.kind, text: (value) => (value === 'request' ? 'Request closed' : 'Waitlist') },
+      { id: 'reason', all: 'All reasons', value: (row) => row.reason, text: (value) => (value === 'suspended_later' ? 'Suspended while waiting' : 'Suspended when joining') },
+    ],
+  });
 
   return (
     <section class="free-vps-waitlist waitlist-removals" aria-labelledby="waitlist-removals-title">
-      <div class="linked-group__head">
-        <h2 id="waitlist-removals-title">Removed automatically{data() ? ` (${data()!.total})` : ''}</h2>
-        <Refresh part="admin_waitlist_removals" label="the people removed automatically" onRefresh={load} />
-      </div>
-      <Show when={data()} fallback={<TableSkeleton columns={5} rows={2} label="Loading the people removed automatically" />}>
-        {(list) => (
-          <Show when={list().removals.length} fallback={<InlineNotification kind="info" lowContrast hideCloseButton title="No suspended account was on a waitlist" />}>
-            <TruncationNotice loaded={list().removals.length} total={list().total} limit={500} />
+      <h2 id="waitlist-removals-title">Removed automatically</h2>
+      <ListBar id="removals" part="admin_waitlist_removals" label="the people removed automatically" period={period} list={list} search="Customer or product" onRefresh={zone.load} />
+      <TruncationNotice loaded={rows().length} total={zone.data()?.total ?? null} limit={500} />
+      <ZoneRows zone={zone} columns={5} rows={2} label="the people removed automatically" empty={!list.rows().length} emptyList={<EmptyList label="people removed automatically" period={period} list={list} />}>
             <TableContainer>
               <Table aria-label="People removed automatically">
                 <TableHead><TableRow><TableHeader>Customer</TableHeader><TableHeader>Removed from</TableHeader><TableHeader>Joined</TableHeader><TableHeader>Removed</TableHeader><TableHeader>Reason</TableHeader></TableRow></TableHead>
                 <TableBody>
-                  <For each={list().removals}>
+                  <For each={list.rows()}>
                     {(row) => (
                       <TableRow>
                         <TableCell><Show when={row.user_id} fallback={row.email}>{(id) => <button type="button" class="linked-open" onClick={() => props.onOpenCustomer(id())}>{row.email}</button>}</Show></TableCell>
@@ -59,9 +56,7 @@ export function WaitlistRemovalsPanel(props: { onError: (message: string) => voi
                 </TableBody>
               </Table>
             </TableContainer>
-          </Show>
-        )}
-      </Show>
+      </ZoneRows>
     </section>
   );
 }

@@ -63,7 +63,7 @@ export function onPaletteShortcut(onOpen: () => void) {
   onCleanup(() => window.removeEventListener('keydown', onKey));
 }
 
-export function CommandPalette(props: { open: boolean; items: PaletteItem[]; onClose: () => void }) {
+export function CommandPalette(props: { open: boolean; items: PaletteItem[]; onClose: () => void; onQuery: (value: string) => void }) {
   const [query, setQuery] = createSignal('');
   const [active, setActive] = createSignal(0);
   let list: HTMLUListElement | undefined;
@@ -78,7 +78,7 @@ export function CommandPalette(props: { open: boolean; items: PaletteItem[]; onC
     list?.querySelector<HTMLElement>(`[data-index="${index}"]`)?.scrollIntoView({ block: 'nearest' });
   });
 
-  const close = () => { setQuery(''); setActive(0); props.onClose(); };
+  const close = () => { setQuery(''); setActive(0); props.onQuery(''); props.onClose(); };
   const choose = (item: PaletteItem | undefined) => { if (!item) return; close(); item.run(); };
 
   return (
@@ -97,7 +97,7 @@ export function CommandPalette(props: { open: boolean; items: PaletteItem[]; onC
             'aria-controls': 'command-palette-results',
             'aria-activedescendant': flat().length ? `command-palette-item-${current()}` : undefined,
           }}
-          onValue={(value) => { setQuery(value); setActive(0); }}
+          onValue={(value) => { setQuery(value); setActive(0); props.onQuery(value); }}
           onKeyDown={(event) => {
             if (event.key === 'ArrowDown') { event.preventDefault(); setActive((value) => Math.min(flat().length - 1, value + 1)); }
             else if (event.key === 'ArrowUp') { event.preventDefault(); setActive((value) => Math.max(0, value - 1)); }

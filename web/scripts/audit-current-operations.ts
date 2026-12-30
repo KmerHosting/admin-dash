@@ -11,6 +11,9 @@ const root = join(import.meta.dir, '..');
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
 const consoleSource = read('src/components/AdminConsole.tsx');
 const panels = read('src/components/OperationsPanels.tsx');
+// The lists read their own data since they have a period and filters.
+const sections = read('src/components/SectionPanels.tsx');
+const lists = consoleSource + sections;
 const api = read('src/lib/api.ts');
 const types = read('src/lib/admin-types.ts');
 
@@ -27,12 +30,12 @@ for (const route of [
   '/admin/events',
   '/admin/sessions',
 ]) {
-  requireText(consoleSource, route, `Admin console must consume ${route}`);
+  requireText(lists, route, `Admin console must consume ${route}`);
 }
 
 requireText(consoleSource, "activeSection() === 'overview'", 'Overview must be the first-class admin landing section.');
-requireText(consoleSource, "activeSection() === 'security'", 'Active customer sessions must remain visible to administrators.');
-requireText(consoleSource, '/admin/sessions/revoke', 'Administrators must be able to revoke one customer session.');
+requireText(consoleSource, "case 'security': return <SessionsSection", 'Active customer sessions must remain visible to administrators.');
+requireText(lists, '/admin/sessions/revoke', 'Administrators must be able to revoke one customer session.');
 requireText(consoleSource, "['payments', 'paymentsHealth', 'debts', 'renewals', 'offers', 'customPlans', 'referrals', 'affiliates', 'donations', 'cashback', 'refunds']", 'Billing navigation must include payments, debt, renewals, promo codes and free offers, referrals and affiliates.');
 requireText(panels, 'Central platform overview', 'Admin operations overview must remain present.');
 requireText(panels, 'Active customer sessions', 'Session inventory table must remain present.');

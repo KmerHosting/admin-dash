@@ -1,10 +1,10 @@
-import { createSignal, For, onMount, Show } from 'solid-js';
+import { batch, createEffect, createSignal, For, on, Show } from 'solid-js';
 import { Column, Grid, Layer, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tile } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
-import { mergePlans, periodStart, share, shareText, STEPS, type Conversion, type Side } from '@/lib/conversion';
+import { mergePlans, share, shareText, STEPS, type Conversion, type Side } from '@/lib/conversion';
+import { ANY_TIME, createPeriod } from '@/lib/period';
 import { SectionHeading } from './AdminShell';
-import { CardsSkeleton, TableSkeleton } from './Skeletons';
-import { Refresh } from './Refresh';
+import { createParts, createZone, ListBar, ZoneRefresh, ZoneRows, type Zone } from './ListBar';
 
 // From sign-up to paid orders for one audience against all other customers. Counted by the database
 // (dashboard_admin_conversion) when the page is opened or a choice changes, never by a timer.
@@ -25,12 +25,7 @@ const DEFINITIONS: Record<string, string> = {
 };
 /** Before this day payments were made on the old platforms and are not in the credit ledger. */
 const RECORDED_SINCE = '2026-08-15T00:00:00.000Z';
-const PERIODS = [
-  { value: 'recorded', text: 'Since August 15, 2026' },
-  { value: '90', text: 'Last 90 days' },
-  { value: '30', text: 'Last 30 days' },
-  { value: '7', text: 'Last 7 days' },
-];
+const PAGE = 'admin_conversion';
 
 const n = (value: number) => value.toLocaleString('en-US');
 const usd = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value);
@@ -52,53 +47,50 @@ function Bar(props: { value: number; signups: number; other?: boolean }) {
 export function ConversionPanel(props: { onError: (message: string) => void }) {
   const [audience, setAudience] = createSignal('chinese');
   const [value, setValue] = createSignal('');
-  const [period, setPeriod] = createSignal('recorded');
-  const [data, setData] = createSignal<Conversion | null>(null);
-  let latest = 0;
+  // Any time: since the day payments are recorded.
+  const period = createPeriod('conversion');
+  const since = () => (period.value() === ANY_TIME ? RECORDED_SINCE : new Date(Math.floor((Date.now() - period.value() * 60_000) / 60_000) * 60_000).toISOString());
 
   const needsValue = () => audience() === 'language' || audience() === 'country';
-  const load = async () => {
-    if (needsValue() && !value()) return;
-    const id = ++latest;
-    try {
-      const { conversion } = await dataToolsRequest<{ conversion: Conversion }>('admin_conversion', {
-        audience: audience(), value: needsValue() ? value() : undefined, from: period() === 'recorded' ? RECORDED_SINCE : periodStart(Number(period())),
-      });
-      if (id === latest) setData(conversion);
-    } catch (error) {
-      if (id === latest) props.onError(error instanceof Error ? error.message : 'Unable to load the conversion figures.');
-    }
-  };
-  onMount(() => { void load(); });
-
+  const parts = createParts<Conversion>({
+    read: async (part) => (await dataToolsRequest<{ conversion: Conversion }>(PAGE, {
+      audience: needsValue() && !value() ? 'chinese' : audience(), value: needsValue() ? value() || undefined : undefined, from: since(), ...(part ? { part } : {}),
+    })).conversion,
+    when: () => `${audience()} ${value()} ${period.value()}`, onError: props.onError, message: 'Unable to load the conversion figures.',
+  });
+  const data = parts.data;
+  // The languages and countries to choose from come from every sign-up, also when the period is short.
+  type Choices = Pick<Conversion, 'languages' | 'countries'>;
+  const choices: Zone<Choices | null> = createZone<Choices | null>({
+    read: async () => (needsValue() ? (await dataToolsRequest<{ conversion: Conversion }>(PAGE, { audience: 'chinese', from: RECORDED_SINCE, part: 'languages+countries' })).conversion : choices.data()),
+    when: needsValue, onError: props.onError, message: 'Unable to load the languages and countries.',
+  });
   const values = () => (audience() === 'language'
-    ? (data()?.languages ?? []).filter((item) => !item.key.startsWith('zh')).map((item) => ({ value: item.key, text: `${languageName(item.key)} (${n(item.n)})` }))
-    : (data()?.countries ?? []).map((item) => ({ value: item.key, text: `${item.key} (${n(item.n)})` })));
-  const chooseAudience = (next: string) => {
-    setAudience(next);
-    if (needsValue()) setValue(values()[0]?.value ?? '');
-    void load();
-  };
+    ? (choices.data()?.languages ?? []).filter((item) => !item.key.startsWith('zh')).map((item) => ({ value: item.key, text: `${languageName(item.key)} (${n(item.n)})` }))
+    : (choices.data()?.countries ?? []).map((item) => ({ value: item.key, text: `${item.key} (${n(item.n)})` })));
+  createEffect(on([audience, choices.data], () => { if (needsValue() && !values().some((item) => item.value === value())) setValue(values()[0]?.value ?? ''); }));
+  /** The refresh button of one zone. */
+  const again = (zone: string, label: string) => <ZoneRefresh page={PAGE} zone={zone} label={label} parts={parts} />;
   const name = () => (audience() === 'language' ? languageName(value()) : audience() === 'country' ? value() : 'Chinese users');
   const compared = (side: Side, label: string) => `${label}: ${shareText(side.paid, side.signups) || 'no sign-ups'}`;
 
   return (
     <>
-      <div class="admin-data-toolbar">
-        <Select id="conversion-audience" size="sm" labelText="Audience" value={audience()} options={AUDIENCES} onChange={(event) => chooseAudience(event.currentTarget.value)} />
-        <Show when={needsValue()}>
-          <Select id="conversion-value" size="sm" labelText={audience() === 'language' ? 'Language' : 'Country'} value={value()} options={values()} onChange={(event) => { setValue(event.currentTarget.value); void load(); }} />
+      <ListBar id="conversion" part={PAGE} label="conversion" period={period} onRefresh={parts.load}>
+        <Select id="conversion-audience" size="sm" labelText="Audience" hideLabel value={audience()} options={AUDIENCES} onChange={(event) => { const next = event.currentTarget.value; batch(() => { setValue(''); setAudience(next); }); }} />
+        <Show when={needsValue() && values().length}>
+          <Select id="conversion-value" size="sm" labelText={audience() === 'language' ? 'Language' : 'Country'} hideLabel value={value()} options={values()} onChange={(event) => setValue(event.currentTarget.value)} />
         </Show>
-        <Select id="conversion-period" size="sm" labelText="Sign-ups" value={period()} options={PERIODS} onChange={(event) => { setPeriod(event.currentTarget.value); void load(); }} />
-        <Refresh part="admin_conversion" label="conversion" onRefresh={load} />
-      </div>
-      <p class="admin-funnel__note">{DEFINITIONS[audience()]} Compared with all other customers.</p>
-      <Show when={data()} fallback={<><CardsSkeleton count={4} lines={1} label="Loading conversion" /><TableSkeleton columns={3} rows={7} label="Loading the steps" /></>}>
+      </ListBar>
+      <p class="admin-funnel__note">{DEFINITIONS[audience()]} Compared with all other customers. The period is the date of the sign-up{period.value() === ANY_TIME ? ', since August 15, 2026' : ''}.</p>
+      <ZoneRows zone={parts} columns={3} rows={7} label="conversion" empty={false} emptyList={null}>
+      <Show when={data()}>
         {(current) => {
           const a = () => current().audience;
           const o = () => current().others;
           return (
             <Grid class="home admin-overview">
+              <Column sm={4} md={8} lg={16} class="home-cell"><div class="zone-head"><span class="admin-muted">Figures</span>{again('audience+others', 'the figures and steps')}</div></Column>
               <For each={[
                 { label: 'Became paying customers', value: () => shareText(a().paid, a().signups) || 'No sign-ups', hint: () => compared(o(), 'Others') },
                 { label: 'Paying customers', value: () => n(a().paid), hint: () => `Others: ${n(o().paid)}` },
@@ -117,7 +109,7 @@ export function ConversionPanel(props: { onError: (message: string) => void }) {
               </For>
               <Column sm={4} md={8} lg={16} class="home-cell">
                 <Layer withBackground class="dash-section home-panel">
-                  <SectionHeading title="From sign-up to paid orders" description="Shares are of the sign-ups of each group." />
+                  <SectionHeading title="From sign-up to paid orders" description="Shares are of the sign-ups of each group." action={again('audience+others', 'the steps')} />
                   <div class="admin-funnel" role="table" aria-label="Steps from sign-up to paid orders">
                     <div class="admin-funnel__row admin-funnel__row--head" role="row"><span role="columnheader">Step</span><span role="columnheader">{name()}</span><span role="columnheader">All other customers</span></div>
                     <For each={STEPS}>
@@ -140,7 +132,7 @@ export function ConversionPanel(props: { onError: (message: string) => void }) {
               </Column>
               <Column sm={4} md={8} lg={16} class="home-cell">
                 <Layer withBackground class="dash-section home-panel">
-                  <SectionHeading title="By sign-up month" description="What the people who signed up that month did since." />
+                  <SectionHeading title="By sign-up month" description="What the people who signed up that month did since." action={again('months', 'the months')} />
                   <Show when={current().months.length} fallback={<p>No sign-ups in this period.</p>}>
                     <TableContainer>
                       <Table size="sm" aria-label="Conversion by sign-up month">
@@ -163,7 +155,7 @@ export function ConversionPanel(props: { onError: (message: string) => void }) {
               </Column>
               <Column sm={4} md={8} lg={16} class="home-cell">
                 <Layer withBackground class="dash-section home-panel">
-                  <SectionHeading title="By plan bought" description="Orders and renewals paid with real money." />
+                  <SectionHeading title="By plan bought" description="Orders and renewals paid with real money." action={again('audience+others', 'the plans')} />
                   <Show when={a().plans.length + o().plans.length} fallback={<p>No paid order in this period.</p>}>
                     <TableContainer>
                       <Table size="sm" aria-label="Paid orders by plan">
@@ -202,6 +194,7 @@ export function ConversionPanel(props: { onError: (message: string) => void }) {
           );
         }}
       </Show>
+      </ZoneRows>
     </>
   );
 }

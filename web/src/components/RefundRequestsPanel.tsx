@@ -1,9 +1,9 @@
-import { createEffect, createSignal, For, on, Show } from 'solid-js';
+import { createSignal, For, Show } from 'solid-js';
 import { Button, InlineNotification, Modal, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextArea, View } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
-import { TableSkeleton } from './Skeletons';
-import { Refresh } from './Refresh';
+import { ANY_TIME, createPeriod } from '@/lib/period';
+import { createListFilter, createZone, EmptyList, ListBar, ZoneRows } from './ListBar';
 import { State } from './StatusDot';
 
 // Refund requests: 30 days for Shared Hosting, 72 hours for the first paid VPS of an account
@@ -31,7 +31,7 @@ const productLabel = (row: RefundRequest) => PRODUCT_LABEL[row.product || 'hosti
 const traffic = (server: RefundServer) => (server.trafficGb === null ? 'Not measured yet' : `${server.trafficGb} GB since the payment${server.trafficGb > 100 ? ' (over the 100 GB limit)' : ''}`);
 
 const FILTERS = [
-  { value: '', text: 'All' },
+  { value: '', text: 'All statuses' },
   { value: 'requested', text: 'In review' },
   { value: 'refunded', text: 'Refunded to credit' },
   { value: 'rejected', text: 'Declined' },
@@ -39,22 +39,22 @@ const FILTERS = [
 
 export function RefundRequestsPanel(props: { onNotice: (message: string) => void; onError: (message: string) => void }) {
   const canWrite = useCanWrite();
-  const [rows, setRows] = createSignal<RefundRequest[] | null>(null);
   const [filter, setFilter] = createSignal('requested');
   const [viewing, setViewing] = createSignal<RefundRequest | null>(null);
   const [note, setNote] = createSignal('');
   const [busy, setBusy] = createSignal(false);
 
-  const load = async () => {
-    try {
-      const result = await dataToolsRequest<{ requests: RefundRequest[] }>('admin_refunds', filter() ? { status: filter() } : {});
-      setRows(result.requests);
-    } catch (error) {
-      props.onError(error instanceof Error ? error.message : 'Unable to load refund requests.');
-      setRows([]);
-    }
-  };
-  createEffect(on(filter, () => { void load(); }));
+  // Requests in review of any date first, so that nobody who waits is hidden by the period.
+  const period = createPeriod('refunds', { start: ANY_TIME });
+  const zone = createZone({
+    read: async () => (await dataToolsRequest<{ requests: RefundRequest[] }>('admin_refunds', { ...(filter() ? { status: filter() } : {}), ...period.range() })).requests,
+    when: () => `${filter()} ${period.value()}`, onError: props.onError, message: 'Unable to load refund requests.',
+  });
+  const load = zone.load;
+  const list = createListFilter(() => zone.data() ?? [], {
+    text: (row) => [row.reference, row.customerName, row.customerEmail, row.description, row.reason, row.server?.hostname, row.server?.lxdName].filter(Boolean).join(' '),
+    facets: [{ id: 'product', all: 'All products', value: (row) => row.product || 'hosting', text: (value) => PRODUCT_LABEL[value] || value }],
+  });
 
   const decide = async (decision: 'approve' | 'reject') => {
     const current = viewing();
@@ -75,15 +75,12 @@ export function RefundRequestsPanel(props: { onNotice: (message: string) => void
 
   const open = () => viewing()?.status === 'requested' && canWrite();
   return (
-    <Show when={rows()} fallback={<TableSkeleton columns={7} label="Loading refund requests" />}>
-      {(list) => (
         <>
           <InlineNotification kind="info" lowContrast hideCloseButton title="Refunds go to account credit only" subtitle="Approving adds the amount to the customer's balance, issues a credit note and cancels the service. A VPS is stopped within about 5 minutes and is never deleted automatically: an administrator deletes it later." />
-          <div class="list-filters">
-            <Select id="refund-status" size="sm" labelText="Status" value={filter()} options={FILTERS} onChange={(event) => setFilter(event.currentTarget.value)} />
-            <Refresh part="admin_refunds" label="refund requests" onRefresh={load} />
-          </div>
-          <Show when={list().length} fallback={<InlineNotification kind="info" lowContrast hideCloseButton title="No refund requests in this view" />}>
+          <ListBar id="refund" part="admin_refunds" label="refund requests" period={period} list={list} search="Reference, customer or server" onRefresh={load}>
+            <Select id="refund-status" size="sm" labelText="Status" hideLabel value={filter()} options={FILTERS} onChange={(event) => setFilter(event.currentTarget.value)} />
+          </ListBar>
+          <ZoneRows zone={zone} columns={7} label="refund requests" empty={!list.rows().length} emptyList={<EmptyList label={filter() === 'requested' ? 'refund requests in review' : 'refund requests'} period={period} list={list} />}>
             <TableContainer>
               <Table aria-label="Refund requests">
                 <TableHead>
@@ -93,7 +90,7 @@ export function RefundRequestsPanel(props: { onNotice: (message: string) => void
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  <For each={list()}>
+                  <For each={list.rows()}>
                     {(row) => (
                       <TableRow>
                         <TableCell><strong>{row.reference}</strong></TableCell>
@@ -109,7 +106,7 @@ export function RefundRequestsPanel(props: { onNotice: (message: string) => void
                 </TableBody>
               </Table>
             </TableContainer>
-          </Show>
+          </ZoneRows>
 
           <Modal
             open={Boolean(viewing())}
@@ -157,7 +154,5 @@ export function RefundRequestsPanel(props: { onNotice: (message: string) => void
             </Show>
           </Modal>
         </>
-      )}
-    </Show>
   );
 }
