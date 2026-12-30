@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.51.0](https://github.com/KmerHosting/admin-dash/compare/v0.50.0...v0.51.0) (2026-12-30)
+
+
+### Features
+
+* website chat conversations on the Messages page ([#95](https://github.com/KmerHosting/admin-dash/issues/95)) ([9bf1b54](https://github.com/KmerHosting/admin-dash/commit/9bf1b541b03ce906d635cce6a20233f53a781bb2)), closes [#94](https://github.com/KmerHosting/admin-dash/issues/94)
+
 ## [0.50.0](https://github.com/KmerHosting/admin-dash/compare/v0.49.0...v0.50.0) (2026-12-30)
 
 
