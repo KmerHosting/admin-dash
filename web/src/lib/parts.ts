@@ -37,9 +37,13 @@ export function readPart<T>(part: string, key: string, run: () => Promise<T>, no
   return value;
 }
 
-/** Forgets one part, so its next read is a request. */
+/**
+ * Forgets one part, so its next read is a request. A zone of a page (`page#zone`) also forgets the
+ * whole page, which would bring the older figures of the zone back.
+ */
 export function forgetPart(part: string) {
-  for (const [key, entry] of entries) if (entry.part === part) entries.delete(key);
+  const page = part.split('#')[0];
+  for (const [key, entry] of entries) if (entry.part === part || entry.part === page) entries.delete(key);
 }
 
 /** Forgets everything: after a change, and at sign-out. */
@@ -74,7 +78,7 @@ export function describeRequest(functionPath: string, body: Record<string, unkno
   const kind = body.mode === 'rows' || NEUTRAL.has(part) ? 'neutral' : READS.has(part) ? 'read' : 'change';
   // One chart or one customer: a part of its own, with its own time.
   const sub = typeof body.part === 'string' ? `#${body.part}` : part === '/admin/users' && body.userId ? '#one' : '';
-  // "The last 7 days" is the same question a minute later.
-  const span = typeof body.from === 'string' && typeof body.to === 'string' ? Math.round((Date.parse(body.to) - Date.parse(body.from)) / 3_600_000) : null;
+  // "The last hour" is the same question a minute later.
+  const span = typeof body.from === 'string' && typeof body.to === 'string' ? Math.round((Date.parse(body.to) - Date.parse(body.from)) / 60_000) : null;
   return { part: part + sub, key: `${functionPath} ${JSON.stringify(span === null ? body : { ...body, from: span, to: span })}`, kind };
 }

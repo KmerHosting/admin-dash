@@ -6,7 +6,7 @@ import { downloadCsv } from '@/lib/csv';
 import { useConfirm } from './ConfirmDialog';
 import { AffiliatePayoutsTab, type PayoutRequest } from './AffiliatePayoutsTab';
 import { TableSkeleton } from './Skeletons';
-import { Refresh } from './Refresh';
+import { createListFilter, EmptyList, ListBar } from './ListBar';
 import { State } from './StatusDot';
 
 // Affiliate program for promoters (bloggers, creators, communities): dash repo, affiliate-program function.
@@ -36,8 +36,8 @@ const usd = (micros: number | null | undefined) => `$${(Number(micros || 0) / 1_
 const percent = (bps: number) => `${(Number(bps || 0) / 100).toFixed(2).replace(/\.?0+$/, '')}%`;
 const formatDate = (value: string | null | undefined) => (value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value)) : '—');
 
-const APPLICATION_FILTERS = [{ value: 'new', text: 'New' }, { value: 'approved', text: 'Approved' }, { value: 'rejected', text: 'Rejected' }, { value: 'all', text: 'All' }];
-const COMMISSION_FILTERS = [{ value: 'approved', text: 'Ready to pay' }, { value: 'pending', text: 'Pending validation' }, { value: 'paid', text: 'Paid' }, { value: 'reversed', text: 'Reversed' }, { value: 'all', text: 'All' }];
+const APPLICATION_FILTERS = [{ value: 'new', text: 'New' }, { value: 'approved', text: 'Approved' }, { value: 'rejected', text: 'Rejected' }, { value: 'all', text: 'All statuses' }];
+const COMMISSION_FILTERS = [{ value: 'approved', text: 'Ready to pay' }, { value: 'pending', text: 'Pending validation' }, { value: 'paid', text: 'Paid' }, { value: 'reversed', text: 'Reversed' }, { value: 'all', text: 'All statuses' }];
 
 export function AffiliateProgramPanel(props: { onNotice: (message: string) => void; onError: (message: string) => void }) {
   const confirm = useConfirm();
@@ -72,8 +72,27 @@ export function AffiliateProgramPanel(props: { onNotice: (message: string) => vo
   });
 
   const affiliatesById = createMemo(() => new Map((data()?.affiliates || []).map((item) => [item.id, item])));
-  const applications = createMemo(() => (data()?.applications || []).filter((item) => statusFilter() === 'all' || item.status === statusFilter()));
-  const commissions = createMemo(() => (data()?.commissions || []).filter((item) => commissionFilter() === 'all' || item.status === commissionFilter()));
+  const PART = 'affiliate-program:admin_overview';
+  const applicationList = createListFilter(() => (data()?.applications || []).filter((item) => statusFilter() === 'all' || item.status === statusFilter()), {
+    text: (item) => [item.reference, item.name, item.email, item.website, item.channel, item.audience].filter(Boolean).join(' '),
+    facets: [{ id: 'country', all: 'All countries', value: (item) => item.country, text: (value) => value }],
+  });
+  const applications = applicationList.rows;
+  const affiliateList = createListFilter(() => data()?.affiliates || [], {
+    text: (item) => `${item.name} ${item.email} ${item.code}`,
+    facets: [
+      { id: 'state', all: 'All statuses', value: (item) => item.status },
+      { id: 'due', all: 'Any balance', value: (item) => (Number(item.approvedMicros || 0) > 0 ? 'yes' : 'no'), text: (value) => (value === 'yes' ? 'Money to pay' : 'Nothing to pay') },
+    ],
+  });
+  const commissionList = createListFilter(() => (data()?.commissions || []).filter((item) => commissionFilter() === 'all' || item.status === commissionFilter()), {
+    text: (item) => { const owner = affiliatesById().get(item.affiliate_account_id); return `${owner?.name || ''} ${owner?.email || ''} ${owner?.code || ''} ${item.source_product}`; },
+    facets: [
+      { id: 'product', all: 'All products', value: (item) => item.source_product },
+      { id: 'affiliate', all: 'All affiliates', value: (item) => item.affiliate_account_id, text: (value) => affiliatesById().get(value)?.name || value },
+    ],
+  });
+  const commissions = commissionList.rows;
   const newCount = () => (data()?.applications || []).filter((item) => item.status === 'new').length;
   const toPay = createMemo(() => (data()?.commissions || []).filter((item) => item.status === 'approved'));
   const openPayouts = () => (data()?.payouts || []).filter((item) => (item.program || 'affiliate') === 'affiliate' && ['requested', 'processing'].includes(item.status)).length;
@@ -166,12 +185,11 @@ export function AffiliateProgramPanel(props: { onNotice: (message: string) => vo
               <TabPanel>
                 <div class="admin-offers__toolbar">
                   <p>Applications from kmerhosting.com/affiliates/apply. Approving creates the affiliate account and emails the applicant.</p>
-                  <div class="admin-offers__actions">
-                    <Select id="affiliate-status-filter" size="sm" labelText="Show" hideLabel value={statusFilter()} options={APPLICATION_FILTERS} onChange={(event) => setStatusFilter(event.currentTarget.value)} />
-                    <Refresh part="affiliate-program:admin_overview" label="affiliates" onRefresh={load} />
-                  </div>
                 </div>
-                <Show when={applications().length} fallback={<p class="admin-empty">No application here yet.</p>}>
+                <ListBar id="affiliate-applications" part={PART} label="applications" list={applicationList} search="Applicant or channel" onRefresh={load}>
+                  <Select id="affiliate-status-filter" size="sm" labelText="Status" hideLabel value={statusFilter()} options={APPLICATION_FILTERS} onChange={(event) => setStatusFilter(event.currentTarget.value)} />
+                </ListBar>
+                <Show when={applications().length} fallback={<EmptyList label="applications" list={applicationList} />}>
                   <TableContainer class="admin-table-container">
                     <Table size="lg" aria-label="Affiliate applications">
                       <TableHead><TableRow><TableHeader>Received</TableHeader><TableHeader>Applicant</TableHeader><TableHeader>Channel</TableHeader><TableHeader>Audience</TableHeader><TableHeader>Status</TableHeader><TableHeader /></TableRow></TableHead>
@@ -195,12 +213,13 @@ export function AffiliateProgramPanel(props: { onNotice: (message: string) => vo
               </TabPanel>
 
               <TabPanel>
-                <Show when={overview().affiliates.length} fallback={<p class="admin-empty">No affiliate yet. Approve an application to create one.</p>}>
+                <ListBar id="affiliates" part={PART} label="affiliates" list={affiliateList} search="Name, email or code" onRefresh={load} />
+                <Show when={affiliateList.rows().length} fallback={<EmptyList label="affiliates" list={affiliateList} />}>
                   <TableContainer class="admin-table-container">
                     <Table size="lg" aria-label="Affiliate accounts">
                       <TableHead><TableRow><TableHeader>Affiliate</TableHeader><TableHeader>Code</TableHeader><TableHeader>Rate</TableHeader><TableHeader>Pending</TableHeader><TableHeader>To pay</TableHeader><TableHeader>Paid</TableHeader><TableHeader>Status</TableHeader><TableHeader /></TableRow></TableHead>
                       <TableBody>
-                        <For each={overview().affiliates}>
+                        <For each={affiliateList.rows()}>
                           {(affiliate) => (
                             <TableRow>
                               <TableCell><strong>{affiliate.name}</strong><br /><small>{affiliate.email}{affiliate.user_id ? '' : ' (no dashboard account yet)'}</small></TableCell>
@@ -235,12 +254,12 @@ export function AffiliateProgramPanel(props: { onNotice: (message: string) => vo
               <TabPanel>
                 <div class="admin-offers__toolbar">
                   <p>Commissions on referred customers' paid purchases. Pay approved ones out, then mark them as paid.</p>
-                  <div class="admin-offers__actions">
-                    <Select id="affiliate-commission-filter" size="sm" labelText="Show" hideLabel value={commissionFilter()} options={COMMISSION_FILTERS} onChange={(event) => setCommissionFilter(event.currentTarget.value)} />
-                    <Button kind="ghost" size="sm" renderIcon={Download} disabled={!commissions().length} onClick={() => exportCommissions()}>Export CSV</Button>
-                  </div>
                 </div>
-                <Show when={commissions().length} fallback={<p class="admin-empty">No commission here yet.</p>}>
+                <ListBar id="affiliate-commissions" part={PART} label="commissions" list={commissionList} search="Affiliate or product" onRefresh={load}
+                  tools={<Button kind="ghost" size="sm" renderIcon={Download} disabled={!commissions().length} onClick={() => exportCommissions()}>Export CSV</Button>}>
+                  <Select id="affiliate-commission-filter" size="sm" labelText="Status" hideLabel value={commissionFilter()} options={COMMISSION_FILTERS} onChange={(event) => setCommissionFilter(event.currentTarget.value)} />
+                </ListBar>
+                <Show when={commissions().length} fallback={<EmptyList label="commissions" list={commissionList} />}>
                   <TableContainer class="admin-table-container">
                     <Table size="lg" aria-label="Affiliate commissions">
                       <TableHead><TableRow><TableHeader>Earned</TableHeader><TableHeader>Affiliate</TableHeader><TableHeader>Product</TableHeader><TableHeader>Purchase</TableHeader><TableHeader>Commission</TableHeader><TableHeader>Status</TableHeader><TableHeader /></TableRow></TableHead>
@@ -276,7 +295,7 @@ export function AffiliateProgramPanel(props: { onNotice: (message: string) => vo
               </TabPanel>
 
               <TabPanel>
-                <AffiliatePayoutsTab program="affiliate" payouts={(overview().payouts || []).filter((item) => (item.program || 'affiliate') === 'affiliate')} names={payoutNames()} canWrite={canWrite()} run={run} />
+                <AffiliatePayoutsTab program="affiliate" part={PART} onRefresh={load} payouts={(overview().payouts || []).filter((item) => (item.program || 'affiliate') === 'affiliate')} names={payoutNames()} canWrite={canWrite()} run={run} />
               </TabPanel>
             </Tabs>
 

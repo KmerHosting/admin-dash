@@ -6,9 +6,9 @@ import { KIND_LABELS } from '@/lib/linked-accounts';
 import { useCanWrite } from '@/lib/permissions';
 import { useConfirm } from './ConfirmDialog';
 import { StatusDot } from './StatusDot';
-import { TableSkeleton } from './Skeletons';
-import { Refresh } from './Refresh';
+import { createListFilter, createZone, EmptyList, ListBar, ZoneRows } from './ListBar';
 import { forgetPart, partState } from '@/lib/parts';
+import { ANY_TIME, createPeriod } from '@/lib/period';
 
 // Free VPS requests: an administrator reviews them here. The free server only depends on this approval.
 // Approving only marks the request; the LXC portal creates the free server afterwards (admin-data-tools function).
@@ -25,7 +25,7 @@ function countryName(code?: string | null) {
 
 const TONE = { pending: 'warning', approved: 'success', rejected: 'error', cancelled: 'neutral' } as const;
 const FILTERS = [
-  { value: '', text: 'All' },
+  { value: '', text: 'All statuses' },
   { value: 'pending', text: 'Pending' },
   { value: 'approved', text: 'Approved' },
   { value: 'rejected', text: 'Rejected' },
@@ -36,8 +36,9 @@ const formatDate = (value: string | null | undefined) => (value ? new Intl.DateT
 export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => void; onError: (message: string) => void }) {
   const canWrite = useCanWrite();
   const confirm = useConfirm();
-  const [rows, setRows] = createSignal<FreeVpsRequest[] | null>(null);
   const [filter, setFilter] = createSignal('pending');
+  // Pending requests of any date first, so that nobody who waits is hidden by the period.
+  const period = createPeriod('free-vps-requests', { start: ANY_TIME });
   const [rejecting, setRejecting] = createSignal<FreeVpsRequest | null>(null);
   const [reason, setReason] = createSignal('');
   const [busy, setBusy] = createSignal(false);
@@ -46,25 +47,25 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
   const [renewing, setRenewing] = createSignal(false);
   let locked = false;
   let linksAt = 0;
-  let latest = 0;
   const timers = new Set<ReturnType<typeof setTimeout>>();
   onCleanup(() => timers.forEach(clearTimeout));
 
-  const load = async () => {
-    const turn = ++latest;
-    try {
-      const result = await dataToolsRequest<{ requests: FreeVpsRequest[] }>('admin_free_vps_requests', filter() ? { status: filter() } : {});
-      if (turn !== latest) return;
-      linksAt = partState(PART).at ?? Date.now();
-      setBroken(new Set<string>());
-      setRows(result.requests);
-    } catch (error) {
-      if (turn !== latest) return;
-      props.onError(error instanceof Error ? error.message : 'Unable to load the Free VPS requests.');
-      if (!rows()) setRows([]);
-    }
-  };
-  createEffect(on(filter, () => { void load(); }));
+  const zone = createZone({
+    read: async () => (await dataToolsRequest<{ requests: FreeVpsRequest[] }>(PART, { ...(filter() ? { status: filter() } : {}), ...period.range() })).requests,
+    when: () => `${filter()} ${period.value()}`, onError: props.onError, message: 'Unable to load the Free VPS requests.',
+  });
+  const rows = zone.data;
+  const load = zone.load;
+  createEffect(on(rows, () => { linksAt = partState(PART).at ?? Date.now(); setBroken(new Set<string>()); }));
+  const list = createListFilter(() => rows() ?? [], {
+    text: (row) => [row.email, row.hostname, row.appSlug, row.appDomain, row.request_ip, countryName(row.profileCountry), countryName(row.request_country)].filter(Boolean).join(' '),
+    facets: [
+      { id: 'host', all: 'All hosts', value: (row) => row.host_id, text: (value) => value },
+      { id: 'app', all: 'All apps', value: (row) => row.appSlug || 'none', text: (value) => (value === 'none' ? 'No app' : appName(value)) },
+      { id: 'country', all: 'All countries', value: (row) => row.request_country, text: countryName },
+      { id: 'linked', all: 'Linked or not', value: (row) => (row.linkedToSuspended ? 'yes' : 'no'), text: (value) => (value === 'yes' ? 'Linked to a suspended account' : 'Not linked') },
+    ],
+  });
 
   // ---- Screenshots ---- (only requests sent before December 27, 2026 have some)
   const withScreenshots = () => Boolean(rows()?.some((row) => row.screenshots?.length));
@@ -153,15 +154,12 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
   });
 
   return (
-    <Show when={rows()} fallback={<TableSkeleton columns={6} label="Loading Free VPS requests" />}>
-      {(list) => (
         <>
           <InlineNotification kind="info" lowContrast hideCloseButton title="Approving creates the free server on the chosen host" subtitle="A rejected request shows its reason to the customer, who has 7 days to send a new one." />
-          <div class="list-filters lxc-filters">
-            <Select id="free-vps-status" size="sm" labelText="Status" value={filter()} options={FILTERS} onChange={(event) => setFilter(event.currentTarget.value)} />
-            <Refresh part="admin_free_vps_requests" label="Free VPS requests" onRefresh={renewLinks} />
-          </div>
-          <Show when={list().length} fallback={<InlineNotification kind="info" lowContrast hideCloseButton title="No Free VPS requests in this view" />}>
+          <ListBar id="free-vps-requests" part={PART} label="Free VPS requests" period={period} list={list} search="Email, domain, host name or IP" onRefresh={renewLinks}>
+            <Select id="free-vps-status" size="sm" labelText="Status" hideLabel value={filter()} options={FILTERS} onChange={(event) => setFilter(event.currentTarget.value)} />
+          </ListBar>
+          <ZoneRows zone={zone} columns={6} label="Free VPS requests" empty={!list.rows().length} emptyList={<EmptyList label={filter() ? `${filter()} requests` : 'Free VPS requests'} period={period} list={list} />}>
             <TableContainer>
               <Table aria-label="Free VPS requests">
                 <TableHead>
@@ -171,7 +169,7 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  <For each={list()}>
+                  <For each={list.rows()}>
                     {(row) => (
                       <TableRow>
                         <TableCell>{row.email || row.user_id}<span class="table-secondary">Signed up {formatDate(row.signupAt)}</span><span class="table-secondary">Last sign-in {formatDate(row.lastSignInAt)}</span><Show when={row.linkedToSuspended}>{(link) => <span class="linked-flag"><StatusDot status="Linked to a suspended account" tone="error" /><span class="table-secondary">{link().email}: {link().kinds.map((kind) => KIND_LABELS[kind] ?? kind).join(', ')}</span></span>}</Show></TableCell>
@@ -210,7 +208,7 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
                 </TableBody>
               </Table>
             </TableContainer>
-          </Show>
+          </ZoneRows>
 
           <Modal
             open={Boolean(viewing())}
@@ -253,7 +251,5 @@ export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => voi
             <TextArea id="free-vps-reject-reason" labelText="Reason shown to the customer (required, 500 characters at most)" value={reason()} maxCount={500} onInput={(event) => setReason(event.currentTarget.value.slice(0, 500))} rows={4} />
           </Modal>
         </>
-      )}
-    </Show>
   );
 }

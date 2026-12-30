@@ -52,8 +52,18 @@ describe('parts', () => {
     expect(describeRequest('/functions/v1/dashboard-site-campaigns', { action: 'save' }).kind).toBe('change');
   });
 
-  test('the last seven days keep the same key a minute later', () => {
-    const at = (now: number) => describeRequest(`${auth}/admin/security/logins`, { from: new Date(now - 7 * 86_400_000).toISOString(), to: new Date(now).toISOString() }).key;
-    expect(at(1_800_000_000_000)).toBe(at(1_800_000_060_000));
+  test('a period keeps the same key a minute later, and 30 minutes is not one hour', () => {
+    const at = (now: number, minutes: number) => describeRequest(`${auth}/admin/security/logins`, { from: new Date(now - minutes * 60_000).toISOString(), to: new Date(now).toISOString() }).key;
+    expect(at(1_800_000_000_000, 60)).toBe(at(1_800_000_060_000, 60));
+    expect(at(1_800_000_000_000, 60)).not.toBe(at(1_800_000_000_000, 30));
+  });
+
+  test('refreshing one zone forgets the whole page too', async () => {
+    let page = 0; let other = 0;
+    const readPage = () => readPart('page', 'page', async () => ++page);
+    const readOther = () => readPart('page#other', 'other', async () => ++other);
+    await readPage(); await readOther();
+    forgetPart('page#zone');
+    expect([await readPage(), await readOther()]).toEqual([2, 1]);
   });
 });

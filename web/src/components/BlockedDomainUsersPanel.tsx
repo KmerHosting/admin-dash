@@ -1,45 +1,29 @@
-import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
-import { Button, Column, Grid, Layer, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextInput, Tile } from '@/carbon';
+import { For, Show } from 'solid-js';
+import { Button, Column, Grid, Layer, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tile } from '@/carbon';
 import { blockedDomainUsers, type BlockedDomainUser } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
 import { SectionHeading } from './AdminShell';
 import { StatusDot } from './StatusDot';
-import { TableSkeleton } from './Skeletons';
-import { Refresh } from './Refresh';
+import { createListFilter, createZone, EmptyList, ListBar, ZoneRows } from './ListBar';
 
 // Accounts created before their email domain was blocked (KmerHosting/kmerhosting-supabase#54).
 // Policy: accounts are kept; this list is for review only, nothing happens automatically.
 
-const REASONS = [
-  { value: '', text: 'All reasons' },
-  { value: 'disposable', text: 'Disposable domain' },
-  { value: 'not_accepted', text: 'Refused provider' },
-];
 const reasonName = (key: string) => (key === 'not_accepted' ? 'Refused provider' : 'Disposable domain');
 const date = (value: string | null) => (value ? new Date(value).toLocaleDateString() : 'Never');
 
 export function BlockedDomainUsersPanel(props: { onError: (message: string) => void }) {
-  const [rows, setRows] = createSignal<BlockedDomainUser[] | null>(null);
-  const [reason, setReason] = createSignal('');
-  const [search, setSearch] = createSignal('');
-  const [withServices, setWithServices] = createSignal('');
-
-  const load = async () => {
-    try {
-      setRows((await blockedDomainUsers()).rows);
-    } catch (error) {
-      props.onError(error instanceof Error ? error.message : 'Unable to load the accounts on blocked domains.');
-    }
-  };
-  onMount(() => { void load(); });
-
-  const shown = createMemo(() => {
-    const q = search().trim().toLowerCase();
-    return (rows() || []).filter((row) =>
-      (!reason() || row.reason === reason()) &&
-      (!withServices() || row.active_services > 0) &&
-      (!q || row.email.toLowerCase().includes(q)));
+  const zone = createZone({ read: async () => (await blockedDomainUsers()).rows, onError: props.onError, message: 'Unable to load the accounts on blocked domains.' });
+  const rows = zone.data;
+  const list = createListFilter(() => rows() ?? [], {
+    text: (row) => `${row.email} ${row.user_id} ${row.service_names || ''}`,
+    facets: [
+      { id: 'reason', all: 'All reasons', value: (row) => row.reason, text: reasonName },
+      { id: 'domain', all: 'All domains', value: (row) => row.domain, text: (value) => value },
+      { id: 'services', all: 'With or without services', value: (row) => (row.active_services > 0 ? 'yes' : 'no'), text: (value) => (value === 'yes' ? 'With active services' : 'Without service') },
+    ],
   });
+  const shown = list.rows;
   const total = (pick: (row: BlockedDomainUser) => number) => (rows() || []).reduce((sum, row) => sum + pick(row), 0);
 
   const exportCsv = () => downloadCsv('accounts-on-blocked-domains',
@@ -48,14 +32,10 @@ export function BlockedDomainUsersPanel(props: { onError: (message: string) => v
 
   return (
     <>
-      <form class="admin-offers__toolbar" onSubmit={(event) => event.preventDefault()}>
-        <Select id="bdu-reason" size="sm" labelText="Reason" value={reason()} options={REASONS} onChange={(event) => setReason(event.currentTarget.value)} />
-        <Select id="bdu-services" size="sm" labelText="Services" value={withServices()} options={[{ value: '', text: 'All accounts' }, { value: '1', text: 'With active services' }]} onChange={(event) => setWithServices(event.currentTarget.value)} />
-        <TextInput id="bdu-search" size="sm" labelText="Email" placeholder="name@domain" value={search()} onInput={(event) => setSearch(event.currentTarget.value)} />
-        <Refresh part="/admin/security/blocked-domain-users" label="accounts" onRefresh={load} />
-        <Button kind="tertiary" size="sm" disabled={!shown().length} onClick={exportCsv}>Export CSV</Button>
-      </form>
-      <Show when={rows()} fallback={<TableSkeleton columns={6} label="Loading accounts" />}>
+      <ListBar id="bdu" part="/admin/security/blocked-domain-users" label="accounts" list={list} search="Email, ID or service" onRefresh={zone.load}
+        tools={<Button kind="ghost" size="sm" disabled={!shown().length} onClick={exportCsv}>Export CSV</Button>} />
+      <ZoneRows zone={zone} columns={6} label="accounts" empty={!shown().length} emptyList={<EmptyList label="accounts" list={list} />}>
+      <Show when={rows()}>
         <Grid class="home admin-overview">
           <For each={[
             { label: 'Accounts', value: rows()!.length, hint: 'Email domain now blocked' },
@@ -80,7 +60,7 @@ export function BlockedDomainUsersPanel(props: { onError: (message: string) => v
                 <Table size="sm" aria-label="Accounts on blocked domains">
                   <TableHead><TableRow><TableHeader>Email</TableHeader><TableHeader>Reason</TableHeader><TableHeader>Created</TableHeader><TableHeader>Last sign-in</TableHeader><TableHeader>Active services</TableHeader><TableHeader>Services</TableHeader></TableRow></TableHead>
                   <TableBody>
-                    <For each={shown()} fallback={<TableRow><TableCell colSpan={6}>No account matches.</TableCell></TableRow>}>
+                    <For each={shown()}>
                       {(row) => (
                         <TableRow>
                           <TableCell><strong>{row.email}</strong><br /><code>{row.user_id}</code></TableCell>
@@ -99,6 +79,7 @@ export function BlockedDomainUsersPanel(props: { onError: (message: string) => v
           </Column>
         </Grid>
       </Show>
+      </ZoneRows>
     </>
   );
 }

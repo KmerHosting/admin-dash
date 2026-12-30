@@ -4,7 +4,8 @@ import { authRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
 import { BannersPanel } from './BannersPanel';
 import { TableSkeleton } from './Skeletons';
-import { Refresh } from './Refresh';
+import { createListFilter, EmptyList, ListBar } from './ListBar';
+import { createPeriod } from '@/lib/period';
 import { State } from './StatusDot';
 
 // Promo codes and free service grants (dash repo, 20261123090000_free_service_grants_and_promo_codes.sql).
@@ -73,6 +74,8 @@ const periodLabel = (months: number) => PERIODS.find((item) => item.months === m
 type PromoDraft = { minMonths: string; oncePerAccount: boolean; code: string; percent: string; startsAt: string; endsAt: string; products: string[]; active: boolean; description: string; existing: boolean };
 type GrantDraft = { id: string; campaign: string; campaignTitle: string; email: string; fullName: string; product: string; planCode: string; freeMonths: string; claimDeadline: string; note: string };
 
+const promoState = (code: PromoCode) => (!code.active ? 'Off' : Date.now() < Date.parse(code.startsAt) ? 'Scheduled' : Date.now() > Date.parse(code.endsAt) ? 'Expired' : 'Active');
+const grantState = (grant: Grant) => (grant.revokedAt ? 'Revoked' : grant.claimedAt ? 'Claimed' : Date.now() > Date.parse(grant.claimDeadline) ? 'Expired' : 'Waiting');
 function PromoStatus(props: { code: PromoCode }) {
   const now = Date.now();
   return (
@@ -115,6 +118,23 @@ export function OffersPanel(props: { onNotice: (message: string) => void; onErro
     .catch((error) => props.onError(error instanceof Error ? error.message : 'Unable to load promo codes and free offers.'))
     .finally(() => setLoading(false));
   onMount(() => { void load(); });
+
+  const same = (value: string) => value;
+  const promos = createListFilter(() => data()?.promoCodes ?? [], { text: (code) => `${code.code} ${code.description || ''} ${code.products.map(productLabel).join(' ')}`, facets: [{ id: 'state', all: 'All statuses', value: promoState, text: same }] });
+  const grants = createListFilter(() => data()?.grants ?? [], {
+    text: (grant) => `${grant.fullName || ''} ${grant.email} ${grant.campaignTitle} ${grant.campaign} ${grant.planCode}`,
+    facets: [
+      { id: 'state', all: 'All statuses', value: grantState, text: same },
+      { id: 'campaign', all: 'All campaigns', value: (grant) => grant.campaign, text: (value) => data()?.grants.find((grant) => grant.campaign === value)?.campaignTitle || value },
+      { id: 'product', all: 'All services', value: (grant) => grant.product, text: productLabel },
+    ],
+  });
+  // The uses are loaded with the codes: the period is applied here.
+  const period = createPeriod('code-uses');
+  const uses = createListFilter(() => { const { from } = period.range(); return (data()?.redemptions ?? []).filter((row) => !from || row.createdAt >= from); }, {
+    text: (row) => `${row.userName || ''} ${row.userEmail || ''} ${row.code} ${row.orderRef}`,
+    facets: [{ id: 'code', all: 'All codes', value: (row) => row.code, text: same }, { id: 'product', all: 'All services', value: (row) => row.product, text: productLabel }],
+  });
 
   const save = async (path: string, body: Record<string, unknown>, done: string) => {
     setSaving(true);
@@ -193,19 +213,19 @@ export function OffersPanel(props: { onNotice: (message: string) => void; onErro
   return (
     <Show when={!(loading() && !data())} fallback={<TableSkeleton columns={6} label="Loading promo codes and free offers" />}>
       <div class="admin-offers">
-        <div class="admin-panel-tools"><Refresh part="/admin/offers" label="promo codes and free offers" onRefresh={load} /></div>
         <Tabs label="Promo codes, offers and banners" titles={['Promo codes', 'Free offers', 'Code uses', 'Banners']} class="hosting-manage__tabs" panelClass="hosting-manage__panel">
           <TabPanel>
             <div class="admin-offers__toolbar">
               <p>A percentage off the order being placed, on the services you choose, between two dates. Renewals are charged at the normal price.</p>
               <Show when={canWrite()}><Button size="sm" renderIcon={Add} onClick={newPromo}>New promo code</Button></Show>
             </div>
-            <Show when={data()?.promoCodes.length} fallback={<InlineNotification kind="info" lowContrast hideCloseButton title="No promo codes yet" />}>
+            <ListBar id="promos" part="/admin/offers" label="promo codes" list={promos} search="Code, text or service" onRefresh={load} />
+            <Show when={promos.rows().length} fallback={<EmptyList label="promo codes" list={promos} />}>
               <TableContainer>
                 <Table size="lg">
                   <TableHead><TableRow><TableHeader>Code</TableHeader><TableHeader>Discount</TableHeader><TableHeader>Services</TableHeader><TableHeader>Valid</TableHeader><TableHeader>Uses</TableHeader><TableHeader>Status</TableHeader><TableHeader>Action</TableHeader></TableRow></TableHead>
                   <TableBody>
-                    <For each={data()!.promoCodes}>
+                    <For each={promos.rows()}>
                       {(code) => (
                         <TableRow>
                           <TableCell><strong>{code.code}</strong><Show when={code.description}><br /><small>{code.description}</small></Show></TableCell>
@@ -229,12 +249,13 @@ export function OffersPanel(props: { onNotice: (message: string) => void; onErro
               <p>Give a plan free for some months to a person, by the email they use on KmerHosting. They see a pop-up after signing in and claim it once, before the deadline. Auto-renew stays off.</p>
               <Show when={canWrite()}><Button size="sm" renderIcon={Add} onClick={newGrant}>Give a free plan</Button></Show>
             </div>
-            <Show when={data()?.grants.length} fallback={<InlineNotification kind="info" lowContrast hideCloseButton title="No free offers yet" />}>
+            <ListBar id="grants" part="/admin/offers" label="free offers" list={grants} search="Person, email or campaign" onRefresh={load} />
+            <Show when={grants.rows().length} fallback={<EmptyList label="free offers" list={grants} />}>
               <TableContainer>
                 <Table size="lg">
                   <TableHead><TableRow><TableHeader>Person</TableHeader><TableHeader>Offer</TableHeader><TableHeader>Campaign</TableHeader><TableHeader>Claim before</TableHeader><TableHeader>Status</TableHeader><TableHeader>Action</TableHeader></TableRow></TableHead>
                   <TableBody>
-                    <For each={data()!.grants}>
+                    <For each={grants.rows()}>
                       {(grant) => (
                         <TableRow>
                           <TableCell>
@@ -263,12 +284,13 @@ export function OffersPanel(props: { onNotice: (message: string) => void; onErro
           </TabPanel>
 
           <TabPanel>
-            <Show when={data()?.redemptions.length} fallback={<InlineNotification kind="info" lowContrast hideCloseButton title="No code used yet" />}>
+            <ListBar id="uses" part="/admin/offers" label="code uses" period={period} list={uses} search="Customer, code or order" onRefresh={load} />
+            <Show when={uses.rows().length} fallback={<EmptyList label="code uses" period={period} list={uses} />}>
               <TableContainer title="Latest orders placed with a promo code">
                 <Table size="lg">
                   <TableHead><TableRow><TableHeader>Date</TableHeader><TableHeader>Customer</TableHeader><TableHeader>Code</TableHeader><TableHeader>Service</TableHeader><TableHeader>Full price</TableHeader><TableHeader>Discount</TableHeader><TableHeader>Order</TableHeader></TableRow></TableHead>
                   <TableBody>
-                    <For each={data()!.redemptions}>
+                    <For each={uses.rows()}>
                       {(row) => (
                         <TableRow>
                           <TableCell>{date(row.createdAt)}</TableCell>

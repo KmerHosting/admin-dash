@@ -1,13 +1,13 @@
-import { createEffect, createMemo, createSignal, For, on, onMount, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, on, Show } from 'solid-js';
 import { Button, InlineNotification, Modal, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextArea, TextInput } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
 import { needsNote, nextStatuses, severityTone, signalLabel, SIGNAL_LABELS, SIGNAL_UNITS, STATUS_LABELS, statusTone, type AbuseStatus } from '@/lib/abuse';
 import { useCanWrite } from '@/lib/permissions';
+import { ANY_TIME, createPeriod } from '@/lib/period';
 import { CarbonThresholdChart } from './CarbonDataVisualization';
 import { LxcActionDialog, LxcLiveChecks, LxcLogsModal, LxcState, LxcTerminalModal, type LxcAction, type LxcTarget } from './LxcServerTools';
 import { StatusDot } from './StatusDot';
-import { TableSkeleton } from './Skeletons';
-import { Refresh } from './Refresh';
+import { createListFilter, createZone, EmptyList, ListBar, ZoneRows } from './ListBar';
 
 // Abuse / suspicious-traffic alerts raised by ops/abuse-analyzer on the LXC hosts. Alerts never
 // act by themselves and nothing reaches the customer unless the admin sends a notice. The admin
@@ -34,25 +34,32 @@ function target(alert: AbuseAlert): LxcTarget | null {
 
 export function AbuseAlertsPanel(props: { onNotice: (message: string) => void; onError: (message: string) => void; onOpenCustomer: (userId: string) => void; onRead?: () => void }) {
   const canWrite = useCanWrite();
-  const [alerts, setAlerts] = createSignal<AbuseAlert[] | null>(null);
-  const [exceptions, setExceptions] = createSignal<AbuseException[]>([]);
   const [status, setStatus] = createSignal('open');
   const [severity, setSeverity] = createSignal('');
   const [signal, setSignal] = createSignal('');
   const [host, setHost] = createSignal('');
   const [selectedId, setSelectedId] = createSignal<string | null>(null);
 
-  const load = async () => {
-    try {
-      const result = await dataToolsRequest<{ alerts: AbuseAlert[]; exceptions: AbuseException[] }>('admin_abuse_alerts', { status: status(), severity: severity(), signal: signal(), host: host() });
-      setAlerts(result.alerts);
-      setExceptions(result.exceptions);
-    } catch (error) {
-      props.onError(errorText(error, 'Unable to load the abuse alerts.'));
-      setAlerts([]);
-    }
-  };
-  onMount(() => { void load(); });
+  // Open alerts of any date first, so that none is forgotten because of the period.
+  const period = createPeriod('abuse-alerts', { start: ANY_TIME });
+  const zone = createZone({
+    read: async () => (await dataToolsRequest<{ alerts: AbuseAlert[] }>('admin_abuse_alerts', { status: status(), severity: severity(), signal: signal(), host: host(), ...period.range() })).alerts,
+    when: () => [status(), severity(), signal(), host(), period.value()].join(' '), onError: props.onError, message: 'Unable to load the abuse alerts.',
+  });
+  const alerts = zone.data;
+  const load = zone.load;
+  const list = createListFilter(() => alerts() ?? [], {
+    text: (a) => [signalLabel(a.signal), a.reason, a.lxd_name, a.instance?.hostname, a.instance?.ipv4, a.ownerEmail, a.host_id].filter(Boolean).join(' '),
+    facets: [{ id: 'read', all: 'Read or not', value: (a) => (a.read_at ? 'read' : 'new'), text: (value) => (value === 'read' ? 'Read' : 'Not read') }],
+  });
+  const exceptions = createZone({
+    read: async () => (await dataToolsRequest<{ exceptions: AbuseException[] }>('admin_abuse_alerts', { part: 'exceptions' })).exceptions,
+    onError: props.onError, message: 'Unable to load the exceptions.',
+  });
+  const exceptionList = createListFilter(() => exceptions.data() ?? [], {
+    text: (e) => [signalLabel(e.signal), e.host_id, e.lxd_name, e.destination, e.note].filter(Boolean).join(' '),
+    facets: [{ id: 'signal', all: 'All signals', value: (e) => e.signal, text: signalLabel }, { id: 'host', all: 'All hosts', value: (e) => e.host_id, text: (value) => value }],
+  });
   const selected = createMemo(() => alerts()?.find((a) => a.id === selectedId()) || null);
   // Opening an alert marks it read (bell count).
   createEffect(on(selected, (alert) => {
@@ -60,40 +67,38 @@ export function AbuseAlertsPanel(props: { onNotice: (message: string) => void; o
       void dataToolsRequest('admin_abuse_mark_read', { ids: [alert.id] }).then(() => { alert.read_at = new Date().toISOString(); props.onRead?.(); }).catch(() => undefined);
     }
   }));
-  const hosts = createMemo(() => [...new Set((alerts() || []).map((a) => a.host_id))].sort());
-  const filter = (set: (value: string) => void) => (event: Event & { currentTarget: HTMLSelectElement }) => { set(event.currentTarget.value); void load(); };
+  // A chosen host stays in the menu when the answer holds no other.
+  const hosts = createMemo<string[]>((before) => [...new Set([...before, ...(alerts() || []).map((a) => a.host_id)])].sort(), []);
+  const filter = (set: (value: string) => void) => (event: Event & { currentTarget: HTMLSelectElement }) => { set(event.currentTarget.value); };
 
   const removeException = async (id: string) => {
     try {
       await dataToolsRequest('admin_abuse_exception_remove', { id });
       props.onNotice('Exception removed: this pattern alerts again.');
-      await load();
+      await exceptions.load();
     } catch (error) {
       props.onError(errorText(error, 'Unable to remove the exception.'));
     }
   };
 
   return (
-    <Show when={alerts()} fallback={<TableSkeleton columns={6} label="Loading abuse alerts" />}>
-      {(list) => (
         <Show when={selected()} fallback={
           <>
             <InlineNotification kind="info" lowContrast hideCloseButton title="Verify before acting" subtitle="Alerts never act on a server and never contact the customer. Open an alert to check its evidence, run live checks or open a terminal, then decide." />
-            <div class="admin-filters lxc-filters">
-              <Select id="abuse-status" labelText="Status" size="md" value={status()} options={[{ value: 'open', text: 'Open (new and investigating)' }, { value: '', text: 'All' }, ...Object.entries(STATUS_LABELS).map(([value, text]) => ({ value, text }))]} onChange={filter(setStatus)} />
-              <Select id="abuse-severity" labelText="Severity" size="md" value={severity()} options={[{ value: '', text: 'All' }, { value: 'critical', text: 'Critical' }, { value: 'warning', text: 'Warning' }, { value: 'info', text: 'Info' }]} onChange={filter(setSeverity)} />
-              <Select id="abuse-signal" labelText="Signal" size="md" value={signal()} options={[{ value: '', text: 'All signals' }, ...Object.entries(SIGNAL_LABELS).map(([value, text]) => ({ value, text }))]} onChange={filter(setSignal)} />
-              <Select id="abuse-host" labelText="Host" size="md" value={host()} options={[{ value: '', text: 'All hosts' }, ...hosts().map((h) => ({ value: h, text: h }))]} onChange={filter(setHost)} />
-              <Refresh part="admin_abuse_alerts" label="abuse alerts" onRefresh={load} />
-            </div>
-            <Show when={list().length} fallback={<InlineNotification kind="success" lowContrast hideCloseButton title="No alert matches" />}>
+            <ListBar id="abuse" part="admin_abuse_alerts" label="abuse alerts" period={period} list={list} search="Server, owner or reason" onRefresh={load}>
+              <Select id="abuse-status" labelText="Status" hideLabel size="sm" value={status()} options={[{ value: 'open', text: 'Open (new and investigating)' }, { value: '', text: 'All statuses' }, ...Object.entries(STATUS_LABELS).map(([value, text]) => ({ value, text }))]} onChange={filter(setStatus)} />
+              <Select id="abuse-severity" labelText="Severity" hideLabel size="sm" value={severity()} options={[{ value: '', text: 'All severities' }, { value: 'critical', text: 'Critical' }, { value: 'warning', text: 'Warning' }, { value: 'info', text: 'Info' }]} onChange={filter(setSeverity)} />
+              <Select id="abuse-signal" labelText="Signal" hideLabel size="sm" value={signal()} options={[{ value: '', text: 'All signals' }, ...Object.entries(SIGNAL_LABELS).map(([value, text]) => ({ value, text }))]} onChange={filter(setSignal)} />
+              <Select id="abuse-host" labelText="Host" hideLabel size="sm" value={host()} options={[{ value: '', text: 'All hosts' }, ...hosts().map((h) => ({ value: h, text: h }))]} onChange={filter(setHost)} />
+            </ListBar>
+            <ZoneRows zone={zone} columns={6} label="abuse alerts" empty={!list.rows().length} emptyList={<EmptyList label={status() === 'open' ? 'open alerts' : 'alerts'} good period={period} list={list} />}>
               <TableContainer>
                 <Table aria-label="Abuse alerts">
                   <TableHead>
                     <TableRow><TableHeader>Alert</TableHeader><TableHeader>Server and owner</TableHeader><TableHeader>Severity</TableHeader><TableHeader>Status</TableHeader><TableHeader>Last seen</TableHeader><TableHeader /></TableRow>
                   </TableHead>
                   <TableBody>
-                    <For each={list()}>
+                    <For each={list.rows()}>
                       {(a) => (
                         <TableRow class={a.read_at ? undefined : 'abuse-row--unread'}>
                           <TableCell><strong>{signalLabel(a.signal)}</strong><span class="table-secondary abuse-reason">{a.reason}</span></TableCell>
@@ -108,16 +113,17 @@ export function AbuseAlertsPanel(props: { onNotice: (message: string) => void; o
                   </TableBody>
                 </Table>
               </TableContainer>
-            </Show>
+            </ZoneRows>
             <section class="lxc-tools__block">
               <h3>Exceptions</h3>
               <p class="table-secondary">Patterns marked as false positives. Matching alerts are ignored until the exception is removed.</p>
-              <Show when={exceptions().length} fallback={<p class="table-secondary">No exception.</p>}>
+              <ListBar id="abuse-exceptions" part="admin_abuse_alerts#exceptions" label="exceptions" list={exceptionList} search="Server, destination or note" onRefresh={exceptions.load} />
+              <ZoneRows zone={exceptions} columns={5} rows={2} label="exceptions" empty={!exceptionList.rows().length} emptyList={<EmptyList label="exceptions" list={exceptionList} />}>
                 <TableContainer>
                   <Table aria-label="Abuse exceptions" size="sm">
                     <TableHead><TableRow><TableHeader>Signal</TableHeader><TableHeader>Scope</TableHeader><TableHeader>Note</TableHeader><TableHeader>Added</TableHeader><TableHeader /></TableRow></TableHead>
                     <TableBody>
-                      <For each={exceptions()}>
+                      <For each={exceptionList.rows()}>
                         {(e) => (
                           <TableRow>
                             <TableCell>{signalLabel(e.signal)}</TableCell>
@@ -131,14 +137,12 @@ export function AbuseAlertsPanel(props: { onNotice: (message: string) => void; o
                     </TableBody>
                   </Table>
                 </TableContainer>
-              </Show>
+              </ZoneRows>
             </section>
           </>
         }>
-          {(alert) => <AlertDetail alert={alert()} canWrite={canWrite()} onBack={() => setSelectedId(null)} onChanged={() => void load()} onNotice={props.onNotice} onError={props.onError} onOpenCustomer={props.onOpenCustomer} />}
+          {(alert) => <AlertDetail alert={alert()} canWrite={canWrite()} onBack={() => setSelectedId(null)} onChanged={() => { void load(); void exceptions.load(); }} onNotice={props.onNotice} onError={props.onError} onOpenCustomer={props.onOpenCustomer} />}
         </Show>
-      )}
-    </Show>
   );
 }
 

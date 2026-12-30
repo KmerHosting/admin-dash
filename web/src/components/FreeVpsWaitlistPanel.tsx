@@ -1,17 +1,17 @@
-import { createEffect, createMemo, createSignal, For, on, onMount, Show } from 'solid-js';
-import { Button, Checkbox, InlineNotification, Search, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/carbon';
+import { createEffect, createMemo, createSignal, For, on, Show } from 'solid-js';
+import { Button, Checkbox, InlineNotification, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
 import {
   canInvite, capacityWarning, clearInviteResult, filterWaitlist, hostLoadText, invitedWithoutEmail, inviteProgress, inviteResult, LEVEL_LABELS, LEVEL_TONES, startInvites, STATE_LABELS, STATE_TONES,
   type Waitlist, type WaitlistEntry, type WaitlistState,
 } from '@/lib/free-vps';
 import { KIND_LABELS } from '@/lib/linked-accounts';
+import { createPeriod } from '@/lib/period';
 import { useCanWrite } from '@/lib/permissions';
 import { useConfirm } from './ConfirmDialog';
+import { createListFilter, createZone, EmptyList, ListBar, ZoneRows } from './ListBar';
 import { TruncationNotice } from './ListTools';
 import { StatusDot } from './StatusDot';
-import { TableSkeleton } from './Skeletons';
-import { Refresh } from './Refresh';
 
 // Customers waiting for a Free VPS, first come first. "Allow order" invites them for 7 days (email and
 // dashboard notification). There is no limit, only a warning when the servers are loaded.
@@ -29,27 +29,22 @@ function displayName(type: 'region' | 'language', code: string | null) {
 export function FreeVpsWaitlistPanel(props: { onNotice: (message: string) => void; onError: (message: string) => void }) {
   const canWrite = useCanWrite();
   const confirm = useConfirm();
-  const [data, setData] = createSignal<Waitlist | null>(null);
-  const [query, setQuery] = createSignal('');
-  const [state, setState] = createSignal('');
+  const period = createPeriod('free-vps-waitlist');
   const [page, setPage] = createSignal(1);
   const [selected, setSelected] = createSignal<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = createSignal(false);
   let locked = false;
 
-  const load = async () => {
-    try {
-      const next = await dataToolsRequest<Waitlist>('admin_free_vps_waitlist', {});
-      setData(next);
-      const open = new Set(next.entries.filter(canInvite).map((entry) => entry.id));
-      setSelected((current) => new Set([...current].filter((id) => open.has(id))));
-      return true;
-    } catch (error) {
-      props.onError(errorText(error, 'Unable to load the Free VPS waitlist.'));
-      if (!data()) setData({ total: 0, entries: [] });
-      return false;
-    }
-  };
+  const zone = createZone<Waitlist>({ read: () => dataToolsRequest<Waitlist>('admin_free_vps_waitlist', period.range()), when: period.value, onError: props.onError, message: 'Unable to load the Free VPS waitlist.' });
+  const data = zone.data;
+  const load = async () => { await zone.load(); return !zone.failed(); };
+  // Only people still on screen who can be invited stay selected.
+  createEffect(on(data, (next) => {
+    if (!next) return;
+    const open = new Set(next.entries.filter(canInvite).map((entry) => entry.id));
+    setSelected((current) => new Set([...current].filter((id) => open.has(id))));
+  }));
+  createEffect(on(period.value, () => setPage(1)));
   /** One action at a time: a second click does nothing while the first one is not finished. */
   const once = async (action: () => Promise<void>) => {
     if (locked || inviteProgress()) return;
@@ -57,13 +52,22 @@ export function FreeVpsWaitlistPanel(props: { onNotice: (message: string) => voi
     setBusy(true);
     try { await action(); } finally { locked = false; setBusy(false); }
   };
-  onMount(() => { void load(); });
   // The end of a run, started here or before leaving this page: show the new states.
   createEffect(on(() => Boolean(inviteProgress()), (running, before) => { if (before && !running) void load(); }));
 
   const entries = () => data()?.entries ?? [];
-  const counts = createMemo(() => entries().reduce<Partial<Record<WaitlistState, number>>>((all, entry) => ({ ...all, [entry.state]: (all[entry.state] || 0) + 1 }), {}));
-  const filtered = createMemo(() => filterWaitlist(entries(), query(), state()));
+  const list = createListFilter(entries, {
+    text: (entry) => [entry.email, displayName('region', entry.country), displayName('language', entry.locale)].join(' '),
+    facets: [
+      { id: 'state', all: 'All statuses', value: (entry) => entry.state, text: (value) => STATE_LABELS[value as WaitlistState] ?? value },
+      { id: 'country', all: 'All countries', value: (entry) => entry.country, text: (value) => displayName('region', value) },
+      { id: 'email', all: 'Any email result', value: (entry) => (entry.invited_at ? entry.invite_email_status ?? 'unknown' : null), text: (value) => (value === 'sent' ? 'Email sent' : value === 'failed' ? 'Email failed' : 'Email not confirmed') },
+      { id: 'linked', all: 'Linked or not', value: (entry) => (entry.linkedToSuspended ? 'yes' : 'no'), text: (value) => (value === 'yes' ? 'Linked to a suspended account' : 'Not linked') },
+    ],
+    onChange: () => setPage(1),
+  });
+  // First come, first served.
+  const filtered = createMemo(() => filterWaitlist(list.rows(), '', ''));
   const pages = () => Math.max(1, Math.ceil(filtered().length / PAGE_SIZE));
   const current = () => Math.min(page(), pages());
   const shown = createMemo(() => filtered().slice((current() - 1) * PAGE_SIZE, current() * PAGE_SIZE));
@@ -131,7 +135,7 @@ export function FreeVpsWaitlistPanel(props: { onNotice: (message: string) => voi
 
   return (
     <section class="free-vps-waitlist" aria-labelledby="free-vps-waitlist-title">
-      <h2 id="free-vps-waitlist-title">Waitlist{data() ? ` (${data()!.total})` : ''}</h2>
+      <h2 id="free-vps-waitlist-title">Waitlist{data() ? ` (${data()!.total.toLocaleString('en-US')} in total)` : ''}</h2>
       <Show when={inviteProgress()}>
         {(run) => (
           <div class="free-vps-run" role="status">
@@ -167,18 +171,9 @@ export function FreeVpsWaitlistPanel(props: { onNotice: (message: string) => voi
           );
         }}
       </Show>
-      <Show when={data()} fallback={<TableSkeleton columns={5} label="Loading the waitlist" />}>
-        {(list) => (
-          <Show when={list().entries.length} fallback={<InlineNotification kind="info" lowContrast hideCloseButton title="Nobody is on the waitlist" />}>
-            <TruncationNotice loaded={list().entries.length} total={list().total} limit={SERVER_LIMIT} />
-            <div class="list-filters lxc-filters">
-              <Search id="free-vps-search" labelText="Search by email" placeholder="Search by email" size="md" value={query()} onValue={(value) => { setQuery(value); setPage(1); }} />
-              <Select
-                id="free-vps-state" size="md" labelText="Status" value={state()} onChange={(event) => { setState(event.currentTarget.value); setPage(1); }}
-                options={[{ value: '', text: `All (${list().entries.length})` }, ...(Object.keys(STATE_LABELS) as WaitlistState[]).map((value) => ({ value, text: `${STATE_LABELS[value]} (${counts()[value] || 0})` }))]}
-              />
-              <Refresh part="admin_free_vps_waitlist" label="the waitlist" onRefresh={() => once(async () => { await load(); })} />
-            </div>
+      <ListBar id="free-vps" part="admin_free_vps_waitlist" label="the waitlist" period={period} list={list} search="Email, country or language" onRefresh={() => once(async () => { await load(); })} />
+      <TruncationNotice loaded={entries().length} total={data()?.matching ?? null} limit={SERVER_LIMIT} />
+      <ZoneRows zone={zone} columns={5} label="the waitlist" empty={!filtered().length} emptyList={<EmptyList label="people on the waitlist" period={period} list={list} />}>
             <Show when={canWrite()}>
               <div class="free-vps-selection">
                 <span aria-live="polite">{selected().size} selected</span>
@@ -189,7 +184,6 @@ export function FreeVpsWaitlistPanel(props: { onNotice: (message: string) => voi
                 <Show when={selected().size}><Button kind="ghost" size="sm" disabled={disabled()} onClick={() => setSelected(new Set<string>())}>Clear selection</Button></Show>
               </div>
             </Show>
-            <Show when={shown().length} fallback={<InlineNotification kind="info" lowContrast hideCloseButton title="Nobody matches this search" />}>
               <TableContainer>
                 <Table aria-label="Free VPS waitlist">
                   <TableHead>
@@ -247,7 +241,6 @@ export function FreeVpsWaitlistPanel(props: { onNotice: (message: string) => voi
                   </TableBody>
                 </Table>
               </TableContainer>
-            </Show>
             <Show when={pages() > 1}>
               <div class="lxc-tools__status free-vps-pages">
                 <Button kind="ghost" size="sm" disabled={current() <= 1} onClick={() => setPage(current() - 1)}>Previous</Button>
@@ -255,9 +248,7 @@ export function FreeVpsWaitlistPanel(props: { onNotice: (message: string) => voi
                 <Button kind="ghost" size="sm" disabled={current() >= pages()} onClick={() => setPage(current() + 1)}>Next</Button>
               </div>
             </Show>
-          </Show>
-        )}
-      </Show>
+      </ZoneRows>
     </section>
   );
 }

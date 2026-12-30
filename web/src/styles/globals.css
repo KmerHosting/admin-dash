@@ -36,6 +36,23 @@ code { padding: .125rem .25rem; border-radius: .25rem; background: var(--cds-lay
 .list-filters .cds--search-magnifier { position: absolute; z-index: 1; inset-block-start: 50%; inset-inline-start: .25rem; transform: translateY(-50%); }
 .list-filters .cds--search-input { padding-inline-start: 2.5rem; }
 .list-count { color: var(--cds-text-secondary); font-size: .8125rem; }
+.cds--inline-notification + .list-filters, h2 + .list-filters, h3 + .list-filters { margin-block-start: 1rem; }
+.list-bar .cds--form-item { flex: 0 0 auto; }
+.list-bar .cds--select-input { max-inline-size: 16rem; text-overflow: ellipsis; }
+.list-bar .cds--search { flex: 1 1 14rem; }
+.list-bar__tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-inline-start: auto; }
+.list-period { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.list-period__amount { inline-size: 5.5rem; }
+.list-text { inline-size: 13rem; }
+.list-text--short { inline-size: 10rem; }
+.list-empty { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; }
+.list-empty > .cds--inline-notification { margin: 0; }
+.zone-rows { min-inline-size: 0; transition: opacity 160ms ease-out; }
+.zone-rows--loading { opacity: .55; }
+.zone-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.zone-head h3 { font-size: 1rem; font-weight: 600; }
+.list-note { margin-block: -.5rem 1rem; }
+.zone-tools { display: inline-flex; align-items: center; gap: .5rem; }
 .admin-list > .cds--inline-notification { max-width: none; margin-block-start: 1rem; }
 
 .admin-table-container, .admin-table-container .cds--data-table-container, .admin-table-container .cds--data-table-content { min-width: 0; }
@@ -409,7 +426,6 @@ code { padding: .125rem .25rem; border-radius: .25rem; background: var(--cds-lay
 .admin-chart .carbon-viz__header { position: relative; padding-inline-end: 2.5rem; }
 .admin-chart__action { position: absolute; inset-block-start: -.375rem; inset-inline-end: -.375rem; }
 .home-side { position: relative; }
-.admin-side-refresh { position: absolute; z-index: 1; inset-block-start: 1.25rem; inset-inline-end: 1rem; }
 @media (prefers-reduced-motion: reduce) { .admin-refresh .admin-refresh__button--busy svg { animation: none; } }
 
 /* ---- Loading placeholders ---- */

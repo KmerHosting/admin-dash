@@ -136,12 +136,14 @@ export type LoginSummary = {
   totals: { attempts: number; failures: number; successes: number; distinctIps: number; countries: number };
   byCountry: LoginBucket[]; byHourOfDay: LoginBucket[]; byService: LoginBucket[]; byHost: LoginBucket[]; byDay: LoginBucket[];
   topIps: LoginBucket[]; topUsernames: LoginBucket[]; byEntry?: LoginBucket[];
+  /** Hour by hour, for periods up to three days. */
+  byTime?: Array<{ key: number; attempts: number }>;
   hosts: string[]; services: string[]; entries?: string[];
   olderDaily: { attempts?: number | null; failures?: number | null };
 };
 export type LoginAttemptRow = { hour: string; host: string; service: string; ip: string; result: string; username: string; country: string | null; attempts: number; last_seen: string; entry?: string };
 
-export async function loginAttemptsSummary(filters: LoginAttemptFilters) {
+export async function loginAttemptsSummary(filters: LoginAttemptFilters & { part?: string }) {
   return authRequest<{ from: string; to: string; summary: LoginSummary }>('/admin/security/logins', filters);
 }
 
@@ -157,7 +159,7 @@ export type SignupFailureSummary = {
 };
 export type SignupFailureRow = { occurred_at: string; email: string; domain: string; reason: string; source: string; ip: string | null; country: string | null; user_agent: string | null; entry?: string };
 
-export async function signupFailuresSummary(filters: SignupFailureFilters) {
+export async function signupFailuresSummary(filters: SignupFailureFilters & { part?: string }) {
   return authRequest<{ summary: SignupFailureSummary }>('/admin/security/signups', filters);
 }
 

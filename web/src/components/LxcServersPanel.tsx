@@ -1,10 +1,9 @@
-import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
-import { Button, InlineNotification, Search, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@/carbon';
+import { createSignal, For, Show } from 'solid-js';
+import { Button, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
 import { actionsFor, LxcActionDialog, LxcLogsModal, LxcState, LxcTerminalModal, type LxcAction, type LxcTarget } from './LxcServerTools';
-import { TableSkeleton } from './Skeletons';
-import { Refresh } from './Refresh';
+import { createListFilter, createZone, EmptyList, ListBar, ZoneRows } from './ListBar';
 
 // Every customer LXC server on every host, with its owner. Admins can start, stop, restart,
 // freeze/unfreeze, open a root terminal and read the logs. No delete or reinstall here.
@@ -37,10 +36,15 @@ export function toTarget(server: LxcServer): LxcTarget {
   return { id: server.id, hostname: server.hostname, lxdName: server.lxdName, status: server.status, ownerEmail: server.owner.email };
 }
 
+const ENDS: Record<string, string> = { past: 'Ended', week: 'Ends within 7 days', later: 'Ends later', none: 'No end date' };
+function ends(value: string | null) {
+  if (!value) return 'none';
+  const left = Date.parse(value) - Date.now();
+  return left <= 0 ? 'past' : left <= 7 * 86_400_000 ? 'week' : 'later';
+}
+
 export function LxcServersPanel(props: { onNotice: (message: string) => void; onError: (message: string) => void; onOpenCustomer: (userId: string) => void; onOpenAlerts?: () => void }) {
   const canWrite = useCanWrite();
-  const [data, setData] = createSignal<Response | null>(null);
-  const [query, setQuery] = createSignal('');
   const [host, setHost] = createSignal('');
   const [state, setState] = createSignal('');
   const [plan, setPlan] = createSignal('');
@@ -48,37 +52,29 @@ export function LxcServersPanel(props: { onNotice: (message: string) => void; on
   const [terminal, setTerminal] = createSignal<LxcTarget | null>(null);
   const [logs, setLogs] = createSignal<LxcTarget | null>(null);
 
-  const load = async () => {
-    try {
-      setData(await dataToolsRequest<Response>('admin_lxc_servers', { host: host(), state: state(), plan: plan() }));
-    } catch (error) {
-      props.onError(error instanceof Error ? error.message : 'Unable to load the LXC servers.');
-      setData({ servers: [], hosts: [], plans: [] });
-    }
-  };
-  onMount(() => { void load(); });
-
-  const visible = createMemo(() => {
-    const q = query().trim().toLowerCase();
-    const list = data()?.servers || [];
-    if (!q) return list;
-    return list.filter((s) => [s.hostname, s.lxdName, s.ipv4, s.owner.email, s.owner.name, s.id].some((v) => String(v || '').toLowerCase().includes(q)));
+  const zone = createZone({
+    read: () => dataToolsRequest<Response>('admin_lxc_servers', { host: host(), state: state(), plan: plan() }),
+    when: () => `${host()} ${state()} ${plan()}`, onError: props.onError, message: 'Unable to load the LXC servers.',
   });
-  const filter = (set: (value: string) => void) => (event: Event & { currentTarget: HTMLSelectElement }) => { set(event.currentTarget.value); void load(); };
+  const load = zone.load;
+  const list = createListFilter(() => zone.data()?.servers ?? [], {
+    text: (s) => [s.hostname, s.lxdName, s.ipv4, s.owner.email, s.owner.name, s.id].filter(Boolean).join(' '),
+    facets: [
+      { id: 'billing', all: 'All billing states', value: (s) => s.billingStatus },
+      { id: 'expires', all: 'Any end date', value: (s) => ends(s.renewsAt), text: (value) => ENDS[value] },
+      { id: 'attention', all: 'With or without alerts', value: (s) => (s.openAlerts || s.trafficStatus === 'blocked' ? 'yes' : 'no'), text: (value) => (value === 'yes' ? 'Alert or traffic blocked' : 'Nothing to check') },
+    ],
+  });
+  const filter = (set: (value: string) => void) => (event: Event & { currentTarget: HTMLSelectElement }) => { set(event.currentTarget.value); };
 
   return (
-    <Show when={data()} fallback={<TableSkeleton columns={7} label="Loading LXC servers" />}>
-      {(d) => (
         <>
-          <div class="admin-filters lxc-filters">
-            <Search labelText="Search servers" placeholder="Hostname, IP, customer email or name" value={query()} onValue={setQuery} size="md" />
-            <Select id="lxc-filter-host" labelText="Host" size="md" value={host()} options={[{ value: '', text: 'All hosts' }, ...d().hosts.map((h) => ({ value: h.id, text: h.name }))]} onChange={filter(setHost)} />
-            <Select id="lxc-filter-state" labelText="State" size="md" value={state()} options={[{ value: '', text: 'All states' }, ...STATES.map((s) => ({ value: s, text: s.charAt(0).toUpperCase() + s.slice(1) }))]} onChange={filter(setState)} />
-            <Select id="lxc-filter-plan" labelText="Plan" size="md" value={plan()} options={[{ value: '', text: 'All plans' }, ...d().plans.map((p) => ({ value: p.code, text: p.name }))]} onChange={filter(setPlan)} />
-            <Refresh part="admin_lxc_servers" label="LXC servers" onRefresh={load} />
-          </div>
-          <p class="table-secondary">{visible().length} of {d().servers.length} servers</p>
-          <Show when={visible().length} fallback={<InlineNotification kind="info" lowContrast hideCloseButton title="No LXC server matches" />}>
+          <ListBar id="lxc" part="admin_lxc_servers" label="LXC servers" list={list} search="Hostname, IP, customer email or name" onRefresh={load}>
+            <Select id="lxc-filter-host" labelText="Host" hideLabel size="sm" value={host()} options={[{ value: '', text: 'All hosts' }, ...(zone.data()?.hosts ?? []).map((h) => ({ value: h.id, text: h.name }))]} onChange={filter(setHost)} />
+            <Select id="lxc-filter-state" labelText="State" hideLabel size="sm" value={state()} options={[{ value: '', text: 'All states' }, ...STATES.map((s) => ({ value: s, text: s.charAt(0).toUpperCase() + s.slice(1) }))]} onChange={filter(setState)} />
+            <Select id="lxc-filter-plan" labelText="Plan" hideLabel size="sm" value={plan()} options={[{ value: '', text: 'All plans' }, ...(zone.data()?.plans ?? []).map((p) => ({ value: p.code, text: p.name }))]} onChange={filter(setPlan)} />
+          </ListBar>
+          <ZoneRows zone={zone} columns={7} label="LXC servers" empty={!list.rows().length} emptyList={<EmptyList label="LXC servers" list={{ active: () => list.active() || Boolean(host() || state() || plan()), total: () => 1, clear: () => { list.clear(); setHost(''); setState(''); setPlan(''); } }} />}>
             <TableContainer>
               <Table aria-label="LXC servers">
                 <TableHead>
@@ -88,7 +84,7 @@ export function LxcServersPanel(props: { onNotice: (message: string) => void; on
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  <For each={visible()}>
+                  <For each={list.rows()}>
                     {(s) => (
                       <TableRow>
                         <TableCell>
@@ -132,12 +128,10 @@ export function LxcServersPanel(props: { onNotice: (message: string) => void; on
                 </TableBody>
               </Table>
             </TableContainer>
-          </Show>
+          </ZoneRows>
           <LxcActionDialog target={action()?.target || null} action={action()?.action || null} onClose={() => setAction(null)} onDone={(m) => { props.onNotice(m); void load(); }} onError={props.onError} />
           <LxcTerminalModal target={terminal()} onClose={() => setTerminal(null)} />
           <LxcLogsModal target={logs()} onClose={() => setLogs(null)} />
         </>
-      )}
-    </Show>
   );
 }

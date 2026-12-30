@@ -12,7 +12,7 @@ import { PartnerTiersTab } from './PartnerTiersTab';
 import { ResellerOrdersTab } from './ResellerOrdersTab';
 import { StatusDot } from './StatusDot';
 import { TableSkeleton } from './Skeletons';
-import { Refresh } from './Refresh';
+import { createListFilter, EmptyList, ListBar } from './ListBar';
 import { State } from './StatusDot';
 
 // Partner program (dash repo: 20261126150000_partner_program.sql + partner-program function).
@@ -99,7 +99,7 @@ const APPLICATION_FILTERS = [
   { value: 'new', text: 'New' },
   { value: 'rejected', text: 'Rejected' },
   { value: 'withdrawn', text: 'Withdrawn' },
-  { value: 'all', text: 'All' },
+  { value: 'all', text: 'All statuses' },
 ];
 
 const progress = (agreement: Agreement) => (agreement.countersigned_at ? `Countersigned ${formatDate(agreement.countersigned_at)} by ${agreement.countersigned_name}`
@@ -145,9 +145,28 @@ export function PartnersPanel(props: { onNotice: (message: string) => void; onEr
     for (const agreement of data()?.agreements || []) if (!map.has(agreement.application_id)) map.set(agreement.application_id, agreement);
     return map;
   });
-  const applications = createMemo(() => (data()?.applications || []).filter((item) => (
+  const PART = 'partner-program:admin_overview';
+  const applicationList = createListFilter(() => (data()?.applications || []).filter((item) => (
     statusFilter() === 'all' ? true : statusFilter() === 'open' ? ['new', 'reviewing', 'approved'].includes(item.status) : item.status === statusFilter()
-  )));
+  )), {
+    text: (item) => [item.reference, item.company_name, item.first_name, item.last_name, item.email, item.country].join(' '),
+    facets: [
+      { id: 'country', all: 'All countries', value: (item) => item.country, text: (value) => value },
+      { id: 'business', all: 'All businesses', value: (item) => item.core_business, text: (value) => label('core_business', value) },
+    ],
+  });
+  const applications = applicationList.rows;
+  const agreementList = createListFilter(() => data()?.agreements || [], {
+    text: (item) => [item.reference, applicationsById().get(item.application_id)?.company_name, item.signer_name, item.signer_email].filter(Boolean).join(' '),
+    facets: [{ id: 'state', all: 'All statuses', value: (item) => item.status, text: statusLabel }, { id: 'source', all: 'All sources', value: (item) => item.source, text: (value) => (value === 'upload' ? 'Uploaded PDF' : 'From template') }],
+  });
+  const partnerList = createListFilter(() => data()?.partners || [], {
+    text: (item) => [item.company_name, item.contact_name, item.contact_email, item.country].join(' '),
+    facets: [
+      { id: 'state', all: 'All statuses', value: (item) => item.status, text: statusLabel },
+      { id: 'tier', all: 'All tiers', value: (item) => partnerTier(item) || 'none', text: (value) => (value === 'none' ? 'No tier' : statusLabel(value)) },
+    ],
+  });
   const newCount = () => (data()?.applications || []).filter((item) => item.status === 'new').length;
   const awaitingCountersign = () => (data()?.agreements || []).filter((item) => item.status === 'signed').length;
   const activePartners = () => (data()?.partners || []).filter((item) => item.status === 'active').length;
@@ -286,7 +305,7 @@ export function PartnersPanel(props: { onNotice: (message: string) => void; onEr
   const exportApplications = () => downloadCsv('partner-applications', ['Reference', 'Received', 'Company', 'Contact', 'Email', 'Country', 'Products', 'Status'],
     applications().map((item) => [item.reference, item.created_at, item.company_name, `${item.first_name} ${item.last_name}`, item.email, item.country, applicationProducts(item), item.status]));
   const exportPartners = () => downloadCsv('partners', ['Company', 'Contact', 'Email', 'Country', 'Status', 'Since', 'Activated', 'Tier', 'Discount percent', 'MRR USD'],
-    (data()?.partners || []).map((item) => [item.company_name, item.contact_name, item.contact_email, item.country, item.status, item.partner_since, partnerActivatedAt(item) || '', partnerTier(item) || '', partnerPercent(item), partnerMrr(item)]));
+    partnerList.rows().map((item) => [item.company_name, item.contact_name, item.contact_email, item.country, item.status, item.partner_since, partnerActivatedAt(item) || '', partnerTier(item) || '', partnerPercent(item), partnerMrr(item)]));
 
   const agreementActions = (agreement: Agreement): JSX.Element => (
     <div class="admin-offers__actions">
@@ -325,13 +344,12 @@ export function PartnersPanel(props: { onNotice: (message: string) => void; onEr
             <TabPanel>
               <div class="admin-offers__toolbar">
                 <p>Applications from kmerhosting.com/partners/apply. Open one to review it, then prepare the agreement or reject it.</p>
-                <div class="admin-offers__actions">
-                  <Select id="partner-status-filter" size="sm" labelText="Show" hideLabel value={statusFilter()} options={APPLICATION_FILTERS} onChange={(event) => setStatusFilter(event.currentTarget.value)} />
-                  <Button kind="ghost" size="sm" renderIcon={Download} disabled={!applications().length} onClick={() => exportApplications()}>Export CSV</Button>
-                  <Refresh part="partner-program:admin_overview" label="partners" onRefresh={load} />
-                </div>
               </div>
-              <Show when={applications().length} fallback={<p class="admin-empty">No application here yet.</p>}>
+              <ListBar id="partner-applications" part={PART} label="applications" list={applicationList} search="Company, contact or email" onRefresh={load}
+                tools={<Button kind="ghost" size="sm" renderIcon={Download} disabled={!applications().length} onClick={() => exportApplications()}>Export CSV</Button>}>
+                <Select id="partner-status-filter" size="sm" labelText="Status" hideLabel value={statusFilter()} options={APPLICATION_FILTERS} onChange={(event) => setStatusFilter(event.currentTarget.value)} />
+              </ListBar>
+              <Show when={applications().length} fallback={<EmptyList label="applications" list={applicationList} />}>
                 <TableContainer class="admin-table-container">
                   <Table size="lg" aria-label="Partner applications">
                     <TableHead><TableRow><TableHeader>Received</TableHeader><TableHeader>Company</TableHeader><TableHeader>Contact</TableHeader><TableHeader>Products</TableHeader><TableHeader>Status</TableHeader><TableHeader>Agreement</TableHeader><TableHeader /></TableRow></TableHead>
@@ -359,12 +377,13 @@ export function PartnersPanel(props: { onNotice: (message: string) => void; onEr
             </TabPanel>
 
             <TabPanel>
-              <Show when={overview().agreements.length} fallback={<p class="admin-empty">No agreement yet. Open an application to prepare one.</p>}>
+              <ListBar id="partner-agreements" part={PART} label="agreements" list={agreementList} search="Reference, partner or signer" onRefresh={load} />
+              <Show when={agreementList.rows().length} fallback={<EmptyList label="agreements" list={agreementList} />}>
                 <TableContainer class="admin-table-container">
                   <Table size="lg" aria-label="Partner agreements">
                     <TableHead><TableRow><TableHeader>Agreement</TableHeader><TableHeader>Partner</TableHeader><TableHeader>Term</TableHeader><TableHeader>Status</TableHeader><TableHeader>Progress</TableHeader><TableHeader /></TableRow></TableHead>
                     <TableBody>
-                      <For each={overview().agreements}>
+                      <For each={agreementList.rows()}>
                         {(agreement) => {
                           const application = () => applicationsById().get(agreement.application_id);
                           return (
@@ -386,15 +405,14 @@ export function PartnersPanel(props: { onNotice: (message: string) => void; onEr
             </TabPanel>
 
             <TabPanel>
-              <Show when={overview().partners.length}>
-                <div class="admin-offers__toolbar"><p>{overview().partners.length} partner{overview().partners.length === 1 ? '' : 's'}</p><Button kind="ghost" size="sm" renderIcon={Download} onClick={() => exportPartners()}>Export CSV</Button></div>
-              </Show>
-              <Show when={overview().partners.length} fallback={<p class="admin-empty">No official partner yet. Partners appear here, as approved, after you countersign their agreement.</p>}>
+              <ListBar id="partner-list" part={PART} label="partners" list={partnerList} search="Company, contact or email" onRefresh={load}
+                tools={<Button kind="ghost" size="sm" renderIcon={Download} disabled={!partnerList.rows().length} onClick={() => exportPartners()}>Export CSV</Button>} />
+              <Show when={partnerList.rows().length} fallback={<EmptyList label="partners" list={partnerList} />}>
                 <TableContainer class="admin-table-container">
                   <Table size="lg" aria-label="Official partners">
                     <TableHead><TableRow><TableHeader>Partner</TableHeader><TableHeader>Status</TableHeader><TableHeader>Activated</TableHeader><TableHeader>Tier</TableHeader><TableHeader>MRR</TableHeader><TableHeader>Account</TableHeader><TableHeader /></TableRow></TableHead>
                     <TableBody>
-                      <For each={overview().partners}>
+                      <For each={partnerList.rows()}>
                         {(partner) => {
                           const agreement = () => overview().agreements.find((item) => item.id === partner.agreement_id);
                           return (

@@ -1,22 +1,19 @@
-import { createSignal, For, onMount, Show, type JSX } from 'solid-js';
+import { createSignal, For, Show, type JSX } from 'solid-js';
 import { Button, Close, Layer, SkeletonText, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
+import { bucketMinutes, bucketText, createPeriod, MAX_REPORT, timePoints, type PeriodChoice } from '@/lib/period';
 import { SectionHeading } from './AdminShell';
 import { countryName } from './LoginAttemptsPanel';
-import { TableSkeleton } from './Skeletons';
+import { createListFilter, createParts, createZone, EmptyList, ListBar, PeriodSelect, ZoneRefresh, ZoneRows } from './ListBar';
 import { Refresh } from './Refresh';
 
 // Website clicks: the first page of each visit and every link click on kmerhosting.com, its blog and
 // documentation, and how the Dashboard and the LXC portal are reached. Stored by the
 // site-clicks-ingest function (kmerhosting-supabase), which also sorts the sources into categories.
 
-const PERIODS = [
-  { value: 1, text: '24 hours' },
-  { value: 7, text: '7 days' },
-  { value: 30, text: '30 days' },
-  { value: 90, text: '90 days' },
-];
+const DAY = 1440;
+const PAGE = 'admin_site_clicks';
 
 export const GROUPS: Record<string, string> = {
   ai: 'AI assistants', search: 'Search engines', social: 'Social networks', websites: 'Other websites',
@@ -39,7 +36,7 @@ type ClickSummary = {
   totals: { visits: number; clicks: number; ips: number; countries: number };
   byGroup?: Bucket[]; bySource?: Source[]; byCampaign?: Campaign[]; bySite?: Bucket[]; byDay?: Bucket[];
   byPage?: Bucket[]; byTarget?: Array<{ key: string; label: string; clicks: number }>; byCountry?: Bucket[];
-  byHour?: Array<Count & { key: number }>;
+  byTime?: Array<Count & { key: number }>;
 };
 type ClickRow = {
   occurred_at: string; kind: 'visit' | 'click'; page: string; label: string; target: string; source: string; ip: string | null; country: string | null; device: string;
@@ -107,17 +104,17 @@ function BarList(props: { rows: ListRow[]; empty?: string; limit?: number }) {
   );
 }
 
-function Panel(props: { title: string; description?: string; wide?: boolean; children: JSX.Element }) {
+function Panel(props: { title: string; description?: string; wide?: boolean; refresh: JSX.Element; children: JSX.Element }) {
   return (
     <section class={`clicks-panel${props.wide ? ' clicks-panel--wide' : ''}`}>
-      <h3>{props.title}</h3>
+      <div class="zone-head"><h3>{props.title}</h3>{props.refresh}</div>
       <Show when={props.description}><p class="admin-muted">{props.description}</p></Show>
       {props.children}
     </section>
   );
 }
 
-/** Visits per day (or per hour for the last 24 hours) as plain columns. */
+/** Visits over the period as plain columns. */
 function Columns(props: { bars: Array<Count & { label: string }> }) {
   const max = () => Math.max(1, ...props.bars.map((bar) => bar.visits));
   return (
@@ -149,63 +146,68 @@ function ClicksSkeleton() {
   );
 }
 
+/** The visits one by one. Read only when they are shown. */
+function LatestVisits(props: { body: () => Record<string, unknown>; when: () => unknown; period: PeriodChoice; onIp: (ip: string) => void; onError: (message: string) => void }) {
+  const zone = createZone({ read: () => dataToolsRequest<{ rows: ClickRow[] }>('admin_site_clicks_latest', props.body()), when: () => props.when(), onError: (message) => props.onError(message), message: 'Unable to load the latest visits.' });
+  const list = createListFilter(() => zone.data()?.rows ?? [], {
+    text: (row) => [row.source, row.campaign, row.medium, row.page, row.label, row.target, row.ip, countryName(row.country)].filter(Boolean).join(' '),
+    facets: [
+      { id: 'kind', all: 'Visits and clicks', value: (row) => row.kind, text: (value) => (value === 'visit' ? 'Visits' : 'Link clicks') },
+      { id: 'site', all: 'All parts', value: (row) => row.site, text: (value) => SITES[value] ?? value },
+      { id: 'device', all: 'All devices', value: (row) => row.device, text: (value) => DEVICES[value] ?? value },
+    ],
+  });
+  return (
+    <>
+      <ListBar id="clicks-latest" part="admin_site_clicks_latest" label="the latest visits" list={list} search="Source, page, link or IP" onRefresh={zone.load} />
+      <ZoneRows zone={zone} columns={7} label="the latest visits" empty={!list.rows().length} emptyList={<EmptyList label="visits" period={props.period} list={list} />}>
+        <TableContainer>
+          <Table size="sm" aria-label="Latest visits">
+            <TableHead><TableRow><TableHeader>Time</TableHeader><TableHeader>Source</TableHeader><TableHeader>Page</TableHeader><TableHeader>Link clicked</TableHeader><TableHeader>IP</TableHeader><TableHeader>Country</TableHeader><TableHeader>Device</TableHeader></TableRow></TableHead>
+            <TableBody>
+              <For each={list.rows()}>
+                {(row) => (
+                  <TableRow>
+                    <TableCell>{new Date(row.occurred_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</TableCell>
+                    <TableCell>{row.source}<Show when={row.campaign || row.medium}><span class="table-secondary">{[row.campaign, row.medium].filter(Boolean).join(', ')}</span></Show></TableCell>
+                    <TableCell>{row.page}<Show when={row.site && row.site !== 'website'}><span class="table-secondary">{SITES[row.site!] ?? row.site}</span></Show></TableCell>
+                    <TableCell>{row.kind === 'visit' ? 'Opened the site' : <>{row.label || shortTarget(row.target)}<span class="table-secondary">{shortTarget(row.target)}</span></>}</TableCell>
+                    <TableCell><Show when={row.ip}>{(ip) => <button type="button" class="clicks-link" onClick={() => props.onIp(ip())}>{ip()}</button>}</Show></TableCell>
+                    <TableCell>{countryName(row.country)}</TableCell>
+                    <TableCell>{DEVICES[row.device] || row.device}</TableCell>
+                  </TableRow>
+                )}
+              </For>
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </ZoneRows>
+    </>
+  );
+}
+
 export function ClicksPanel(props: { onError: (message: string) => void }) {
-  const [period, setPeriod] = createSignal(7);
+  const period = createPeriod('clicks', { anyTime: false, max: MAX_REPORT });
   const [filters, setFilters] = createSignal<Filters>({});
-  const [summary, setSummary] = createSignal<ClickSummary | null>(null);
-  const [loading, setLoading] = createSignal(false);
   const [latestOpen, setLatestOpen] = createSignal(false);
-  const [latest, setLatest] = createSignal<ClickRow[] | null>(null);
   const [exporting, setExporting] = createSignal(false);
-  // Only the answer of the last choice is shown.
-  let turn = 0;
 
-  const body = () => {
-    const to = new Date();
-    return { from: new Date(to.getTime() - period() * 86_400_000).toISOString(), to: to.toISOString(), ...filters() };
-  };
+  const bucket = () => bucketMinutes(period.value());
+  const body = () => ({ ...period.range(), ...filters() });
+  const question = () => JSON.stringify([period.value(), filters()]);
   const failed = (error: unknown, text: string) => props.onError(error instanceof Error ? error.message : text);
-  const load = async () => {
-    const mine = ++turn;
-    setLoading(true);
-    try {
-      const answer = await dataToolsRequest<{ summary: ClickSummary }>('admin_site_clicks', { ...body(), latest: 0 });
-      if (mine === turn) setSummary(answer.summary);
-    } catch (error) {
-      if (mine === turn) failed(error, 'Unable to load the website clicks.');
-    } finally {
-      if (mine === turn) setLoading(false);
-    }
-  };
-  const loadLatest = async () => {
-    const mine = turn;
-    try {
-      const { rows } = await dataToolsRequest<{ rows: ClickRow[] }>('admin_site_clicks_latest', body());
-      if (mine === turn) setLatest(rows ?? []);
-    } catch (error) {
-      if (mine !== turn) return;
-      setLatest([]);
-      failed(error, 'Unable to load the latest visits.');
-    }
-  };
-  onMount(() => { void load(); });
+  const parts = createParts<ClickSummary>({
+    read: async (part) => (await dataToolsRequest<{ summary: ClickSummary }>(PAGE, { ...body(), latest: 0, ...(bucket() < DAY ? { bucket: bucket() } : {}), ...(part ? { part } : {}) })).summary,
+    when: question, onError: props.onError, message: 'Unable to load the website clicks.',
+  });
+  const summary = parts.data;
+  const loading = parts.loading;
+  /** The refresh button of one zone. */
+  const again = (zone: string, label: string) => <ZoneRefresh page={PAGE} zone={zone} label={label} parts={parts} />;
 
-  const reload = () => {
-    setLatest(null);
-    void load();
-    if (latestOpen()) void loadLatest();
-  };
-  const choosePeriod = (days: number) => { if (days === period()) return; setPeriod(days); reload(); };
   /** Sets one filter, or removes it when it is already chosen. */
-  const pick = (name: FilterName, value: string) => {
-    setFilters((now) => { const next = { ...now }; if (next[name] === value) delete next[name]; else next[name] = value; return next; });
-    reload();
-  };
-  const clear = () => { setFilters({}); reload(); };
-  const toggleLatest = () => {
-    setLatestOpen((open) => !open);
-    if (latestOpen() && !latest()) void loadLatest();
-  };
+  const pick = (name: FilterName, value: string) => setFilters((now) => { const next = { ...now }; if (next[name] === value) delete next[name]; else next[name] = value; return next; });
+  const clear = () => setFilters({});
 
   const exportCsv = async () => {
     setExporting(true);
@@ -223,20 +225,15 @@ export function ClicksPanel(props: { onError: (message: string) => void }) {
   const shown = (name: FilterName, value: string) => name === 'group' ? GROUPS[value] ?? value : name === 'site' ? SITES[value] ?? value : name === 'country' ? countryName(value) : value;
   const chips = () => (Object.keys(FILTERS) as FilterName[]).filter((name) => filters()[name]).map((name) => ({ name, value: filters()[name]! }));
   const sourceRows = (sources: Source[]): ListRow[] => sources.map((item) => ({ text: item.key, value: item.visits, active: filters().source === item.key, onPick: () => pick('source', item.key) }));
-  const bars = (data: ClickSummary) => period() === 1
-    ? Array.from({ length: 24 }, (_, hour) => {
-      const found = (data.byHour ?? []).find((item) => item.key === hour);
-      return { label: new Date(Date.UTC(2026, 0, 1, hour)).toLocaleTimeString('en-US', { hour: 'numeric', timeZone: 'UTC' }), visits: found?.visits || 0, clicks: found?.clicks || 0 };
-    })
-    : dayBars(data.byDay ?? [], period());
+  const bars = (data: ClickSummary) => bucket() < DAY
+    ? timePoints(data.byTime ?? [], period.value(), bucket()).map(({ label, row }) => ({ label, visits: row?.visits || 0, clicks: row?.clicks || 0 }))
+    : dayBars(data.byDay ?? [], Math.ceil(period.value() / DAY));
 
   return (
     <div class="clicks" aria-busy={loading()}>
       <div class="clicks-bar">
-        <div class="clicks-periods" role="group" aria-label="Period">
-          <For each={PERIODS}>{(item) => <button type="button" aria-pressed={period() === item.value} onClick={() => choosePeriod(item.value)}>{item.text}</button>}</For>
-        </div>
-        <Refresh part={['admin_site_clicks', 'admin_site_clicks_latest']} label="website clicks" onRefresh={reload} />
+        <PeriodSelect id="clicks-period" period={period} />
+        <Refresh part={PAGE} label="website clicks" onRefresh={parts.load} />
         <Button kind="tertiary" size="sm" disabled={exporting() || !summary()} onClick={() => void exportCsv()}>{exporting() ? 'Exporting...' : 'Export CSV'}</Button>
       </div>
       <Show when={chips().length}>
@@ -255,6 +252,7 @@ export function ClicksPanel(props: { onError: (message: string) => void }) {
           const visits = () => data().totals.visits;
           return (
             <div class={`clicks clicks-body${loading() ? ' clicks-body--loading' : ''}`}>
+              <div class="zone-head"><h2 class="cds--visually-hidden">Figures</h2><span class="admin-muted">Figures</span>{again('totals', 'the figures')}</div>
               <dl class="clicks-figures">
                 <For each={[
                   { label: 'Visits', value: data().totals.visits },
@@ -265,7 +263,7 @@ export function ClicksPanel(props: { onError: (message: string) => void }) {
               </dl>
 
               <Layer withBackground class="dash-section home-panel">
-                <SectionHeading title="Where visitors come from" description="Visits by category. Select a category or a source to see only its visits." />
+                <SectionHeading title="Where visitors come from" description="Visits by category. Select a category or a source to see only its visits." action={again('totals+byGroup+bySource', 'the sources')} />
                 <Show when={sourceCards(data()).length} fallback={<BarList rows={sourceRows(data().bySource ?? [])} limit={12} empty="No visit in this period." />}>
                   <div class="clicks-cards">
                     <For each={sourceCards(data())}>
@@ -287,7 +285,7 @@ export function ClicksPanel(props: { onError: (message: string) => void }) {
               </Layer>
 
               <Layer withBackground class="dash-section home-panel">
-                <SectionHeading title="Campaigns" description="Links with UTM parameters." />
+                <SectionHeading title="Campaigns" description="Links with UTM parameters." action={again('byCampaign', 'the campaigns')} />
                 <Show when={data().byCampaign?.length} fallback={<p class="admin-muted">No visit with UTM parameters in this period.</p>}>
                   <TableContainer>
                     <Table size="sm" aria-label="Campaigns">
@@ -309,17 +307,17 @@ export function ClicksPanel(props: { onError: (message: string) => void }) {
               </Layer>
 
               <div class="clicks-panels">
-                <Panel wide title={period() === 1 ? 'Visits per hour' : 'Visits per day'} description="Cameroon time."><Columns bars={bars(data())} /></Panel>
-                <Panel title="Pages" description="Visits and link clicks.">
+                <Panel wide title={`Visits per ${bucketText(bucket())}`} description={bucket() < DAY ? 'Your local time.' : 'Cameroon time.'} refresh={again(bucket() < DAY ? 'byTime' : 'byDay', 'the visits chart')}><Columns bars={bars(data())} /></Panel>
+                <Panel title="Pages" description="Visits and link clicks." refresh={again('byPage', 'pages')}>
                   <BarList rows={(data().byPage ?? []).map((item) => ({ text: item.key, title: item.key, value: item.visits + item.clicks, active: filters().page === item.key, onPick: () => pick('page', item.key) }))} />
                 </Panel>
-                <Panel title="Links clicked" description="Where the clicks lead.">
+                <Panel title="Links clicked" description="Where the clicks lead." refresh={again('byTarget', 'links clicked')}>
                   <BarList rows={(data().byTarget ?? []).map((item) => ({ text: item.label || shortTarget(item.key), hint: item.label ? shortTarget(item.key) : undefined, title: item.key, value: item.clicks }))} />
                 </Panel>
-                <Panel title="Countries" description="Visits, from the IP address.">
+                <Panel title="Countries" description="Visits, from the IP address." refresh={again('byCountry', 'countries')}>
                   <BarList rows={(data().byCountry ?? []).map((item) => ({ text: countryName(item.key), value: item.visits, active: filters().country === item.key, onPick: item.key ? () => pick('country', item.key) : undefined }))} />
                 </Panel>
-                <Panel title="Parts of KmerHosting" description="Visits by the part they started on.">
+                <Panel title="Parts of KmerHosting" description="Visits by the part they started on." refresh={again('bySite', 'the parts of KmerHosting')}>
                   <BarList rows={(data().bySite ?? []).map((item) => ({ text: SITES[item.key] ?? item.key, value: item.visits, active: filters().site === item.key, onPick: () => pick('site', item.key) }))} />
                 </Panel>
               </div>
@@ -329,33 +327,8 @@ export function ClicksPanel(props: { onError: (message: string) => void }) {
       </Show>
 
       <Layer withBackground class="dash-section home-panel">
-        <SectionHeading title="Latest visits" description="The most recent visits and link clicks. IP addresses are kept 90 days." action={<Button kind="tertiary" size="sm" aria-expanded={latestOpen()} onClick={toggleLatest}>{latestOpen() ? 'Hide' : 'Show'}</Button>} />
-        <Show when={latestOpen()}>
-          <Show when={latest()} fallback={<TableSkeleton columns={7} label="Loading the latest visits" />}>
-            {(rows) => <Show when={rows().length} fallback={<p class="admin-muted">Nothing recorded for this choice.</p>}>
-              <TableContainer>
-                <Table size="sm" aria-label="Latest visits">
-                  <TableHead><TableRow><TableHeader>Time</TableHeader><TableHeader>Source</TableHeader><TableHeader>Page</TableHeader><TableHeader>Link clicked</TableHeader><TableHeader>IP</TableHeader><TableHeader>Country</TableHeader><TableHeader>Device</TableHeader></TableRow></TableHead>
-                  <TableBody>
-                    <For each={rows()}>
-                      {(row) => (
-                        <TableRow>
-                          <TableCell>{new Date(row.occurred_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</TableCell>
-                          <TableCell>{row.source}<Show when={row.campaign || row.medium}><span class="table-secondary">{[row.campaign, row.medium].filter(Boolean).join(', ')}</span></Show></TableCell>
-                          <TableCell>{row.page}<Show when={row.site && row.site !== 'website'}><span class="table-secondary">{SITES[row.site!] ?? row.site}</span></Show></TableCell>
-                          <TableCell>{row.kind === 'visit' ? 'Opened the site' : <>{row.label || shortTarget(row.target)}<span class="table-secondary">{shortTarget(row.target)}</span></>}</TableCell>
-                          <TableCell><Show when={row.ip}>{(ip) => <button type="button" class="clicks-link" onClick={() => pick('ip', ip())}>{ip()}</button>}</Show></TableCell>
-                          <TableCell>{countryName(row.country)}</TableCell>
-                          <TableCell>{DEVICES[row.device] || row.device}</TableCell>
-                        </TableRow>
-                      )}
-                    </For>
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </Show>}
-          </Show>
-        </Show>
+        <SectionHeading title="Latest visits" description="The most recent visits and link clicks. IP addresses are kept 90 days." action={<Button kind="tertiary" size="sm" aria-expanded={latestOpen()} onClick={() => setLatestOpen((open) => !open)}>{latestOpen() ? 'Hide' : 'Show'}</Button>} />
+        <Show when={latestOpen()}><LatestVisits body={body} when={question} period={period} onIp={(ip) => pick('ip', ip)} onError={props.onError} /></Show>
       </Layer>
     </div>
   );

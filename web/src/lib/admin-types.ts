@@ -172,11 +172,15 @@ export type AdminOverview = {
   warningEvents30d: number;
 };
 
+/** A point of a chart: `key` is its start, in seconds. */
+export type TimePoint = { key: number; value: number };
 export type AdminOverviewResponse = {
   overview: AdminOverview;
+  /** The figures of the chosen period. */
+  period: { newCustomers: number; completedTopups: number; completedTopupUsd: number; failedTopups: number; warningEvents: number };
   charts: {
-    signups: Array<{ label: string; value: number }>;
-    topups: Array<{ label: string; valueUsd: number }>;
+    signupSeries: TimePoint[];
+    topupSeries: TimePoint[];
     servicesByType: Array<{ label: string; value: number }>;
   };
 };

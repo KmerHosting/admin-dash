@@ -5,7 +5,7 @@ import { useCanWrite } from '@/lib/permissions';
 import { useConfirm } from './ConfirmDialog';
 import { StatusDot } from './StatusDot';
 import { TableSkeleton } from './Skeletons';
-import { Refresh } from './Refresh';
+import { createListFilter, EmptyList, ListBar } from './ListBar';
 
 // Reseller orders (partner-program function: admin_reseller_orders, _activate, _cancel, _suspend,
 // _reactivate, _end). An order stays pending, with its net amount held, until the admin puts the
@@ -32,7 +32,7 @@ const FILTERS = [
   { value: 'suspended', text: 'Suspended' },
   { value: 'ended', text: 'Ended' },
   { value: 'cancelled', text: 'Cancelled' },
-  { value: 'all', text: 'All' },
+  { value: 'all', text: 'All statuses' },
 ];
 
 export function ResellerOrdersTab(props: { onNotice: (message: string) => void; onError: (message: string) => void }) {
@@ -71,6 +71,13 @@ export function ResellerOrdersTab(props: { onNotice: (message: string) => void; 
     }
   };
 
+  const list = createListFilter(() => orders() ?? [], {
+    text: (order) => [order.company || order.companyName || order.partnerCompany, order.email || order.userEmail || order.customerEmail, order.planName, order.planCode, order.serviceRef, order.subdomain].filter(Boolean).join(' '),
+    facets: [
+      { id: 'product', all: 'All products', value: (order) => order.product, text: (value) => PRODUCT[value] || value },
+      { id: 'auto', all: 'Auto-renew on or off', value: (order) => (order.autoRenew === false ? 'off' : 'on'), text: (value) => `Auto-renew ${value}` },
+    ],
+  });
   const describe = (order: ResellerOrder) => `${order.planName || order.planCode} (${PRODUCT[order.product] || order.product}), ${order.billingMonths} month${order.billingMonths === 1 ? '' : 's'}`;
 
   const cancel = async (order: ResellerOrder) => {
@@ -127,21 +134,19 @@ export function ResellerOrdersTab(props: { onNotice: (message: string) => void; 
 
   return (
     <Show when={orders()} fallback={<TableSkeleton columns={6} label="Loading reseller orders" />}>
-      {(list) => (
         <>
           <div class="admin-offers__toolbar">
             <p>Orders placed by partners. A pending order holds its net amount; the partner is debited when you activate it.</p>
-            <div class="admin-offers__actions">
-              <Select id="reseller-order-filter" size="sm" labelText="Show" hideLabel value={filter()} options={FILTERS} onChange={(event) => setFilter(event.currentTarget.value)} />
-              <Refresh part="admin_reseller_orders" label="reseller orders" onRefresh={() => load(filter())} />
-            </div>
           </div>
-          <Show when={list().length} fallback={<p class="admin-empty">No reseller order here.</p>}>
+          <ListBar id="reseller-orders" part="admin_reseller_orders" label="reseller orders" list={list} search="Partner, plan or reference" onRefresh={() => load(filter())}>
+            <Select id="reseller-order-filter" size="sm" labelText="Status" hideLabel value={filter()} options={FILTERS} onChange={(event) => setFilter(event.currentTarget.value)} />
+          </ListBar>
+          <Show when={list.rows().length} fallback={<EmptyList label={filter() === 'all' ? 'reseller orders' : `${filter()} reseller orders`} list={list} />}>
             <TableContainer class="admin-table-container">
               <Table size="lg" aria-label="Reseller orders">
                 <TableHead><TableRow><TableHeader>Ordered</TableHeader><TableHeader>Partner</TableHeader><TableHeader>Plan</TableHeader><TableHeader>Price</TableHeader><TableHeader>Status</TableHeader><TableHeader>Renews</TableHeader><TableHeader /></TableRow></TableHead>
                 <TableBody>
-                  <For each={list()}>
+                  <For each={list.rows()}>
                     {(order) => {
                       const email = order.email || order.userEmail || order.customerEmail;
                       const company = order.company || order.companyName || order.partnerCompany;
@@ -213,7 +218,6 @@ export function ResellerOrdersTab(props: { onNotice: (message: string) => void; 
             </Show>
           </Modal>
         </>
-      )}
     </Show>
   );
 }

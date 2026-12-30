@@ -3,7 +3,7 @@ import { Add, Button, Edit, InlineNotification, Modal, Table, TableBody, TableCe
 import { customOffersRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
 import { TableSkeleton } from './Skeletons';
-import { Refresh } from './Refresh';
+import { createListFilter, EmptyList, ListBar } from './ListBar';
 import { State } from './StatusDot';
 
 // LXC plans built for one customer (dash repo: lxc_custom_offers and the dashboard-lxc-offers
@@ -29,6 +29,7 @@ function toLocalInput(iso: string | null) {
   return new Date(value.getTime() - value.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
+const offerState = (offer: Offer) => (offer.ordered ? 'Ordered' : offer.status === 'withdrawn' ? 'Withdrawn' : offer.expiresAt && Date.parse(offer.expiresAt) <= Date.now() ? 'Expired' : 'Waiting for order');
 function OfferState(props: { offer: Offer }) {
   return (
     <Show when={!props.offer.ordered} fallback={<State type="green">Ordered</State>}>
@@ -103,6 +104,10 @@ export function CustomPlansPanel(props: { onNotice: (message: string) => void; o
     }
   };
 
+  const list = createListFilter(() => data()?.offers ?? [], {
+    text: (offer) => `${offer.email} ${offer.name}`,
+    facets: [{ id: 'state', all: 'All statuses', value: offerState, text: (value) => value }],
+  });
   const room = () => data()?.capacity ?? null;
   const tooBig = () => {
     const current = draft();
@@ -117,21 +122,21 @@ export function CustomPlansPanel(props: { onNotice: (message: string) => void; o
 
   return (
     <Show when={data()} fallback={<TableSkeleton columns={6} label="Loading custom plans" />}>
-      {(current) => (
         <>
           <div class="admin-offers__toolbar">
             <p>
               An LXC server built for one customer. They order it from their Dashboard and pay from account credit.
               {room() ? ` Room left on the server host: ${room()!.diskGb} GB storage, ${Math.floor(room()!.ramMb / 1024)} GB RAM, ${room()!.vcpu} vCPU.` : ''}
             </p>
-            <div class="admin-offers__actions"><Refresh part="dashboard-lxc-offers:list" label="custom plans" onRefresh={load} /><Show when={canWrite()}><Button size="sm" renderIcon={Add} onClick={() => open(emptyDraft)}>New custom plan</Button></Show></div>
+            <Show when={canWrite()}><Button size="sm" renderIcon={Add} onClick={() => open(emptyDraft)}>New custom plan</Button></Show>
           </div>
-          <Show when={current().offers.length} fallback={<InlineNotification kind="info" lowContrast hideCloseButton title="No custom plans yet" />}>
+          <ListBar id="custom-plans" part="dashboard-lxc-offers:list" label="custom plans" list={list} search="Customer or plan" onRefresh={load} />
+          <Show when={list.rows().length} fallback={<EmptyList label="custom plans" list={list} />}>
             <TableContainer>
               <Table size="lg">
                 <TableHead><TableRow><TableHeader>Customer</TableHeader><TableHeader>Plan</TableHeader><TableHeader>Size</TableHeader><TableHeader>Monthly</TableHeader><TableHeader>Status</TableHeader><TableHeader>Action</TableHeader></TableRow></TableHead>
                 <TableBody>
-                  <For each={current().offers}>
+                  <For each={list.rows()}>
                     {(offer) => (
                       <TableRow>
                         <TableCell>{offer.email}</TableCell>
@@ -193,7 +198,6 @@ export function CustomPlansPanel(props: { onNotice: (message: string) => void; o
             <p>The customer no longer sees it and cannot order it. Editing it later offers it again.</p>
           </Modal>
         </>
-      )}
     </Show>
   );
 }
