@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.52.0](https://github.com/KmerHosting/admin-dash/compare/v0.51.0...v0.52.0) (2026-12-30)
+
+
+### Features
+
+* periods, filters and a refresh for each list ([#98](https://github.com/KmerHosting/admin-dash/issues/98)) ([2c61cfd](https://github.com/KmerHosting/admin-dash/commit/2c61cfdc421d8e2eabf251d9235c05720696a73a))
+
 ## [0.51.0](https://github.com/KmerHosting/admin-dash/compare/v0.50.0...v0.51.0) (2026-12-30)
 
 
