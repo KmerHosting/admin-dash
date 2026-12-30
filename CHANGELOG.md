@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.50.0](https://github.com/KmerHosting/admin-dash/compare/v0.49.0...v0.50.0) (2026-12-30)
+
+
+### Features
+
+* Messages page, every customer conversation in one list ([#92](https://github.com/KmerHosting/admin-dash/issues/92)) ([79c2efb](https://github.com/KmerHosting/admin-dash/commit/79c2efbff5e9ef7c095d4e08bbdb0ffc8768763c))
+
 ## [0.49.0](https://github.com/KmerHosting/admin-dash/compare/v0.48.0...v0.49.0) (2026-12-29)
 
 
