@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
 import { Button, InlineNotification, Search, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextArea, TextInput } from '@/carbon';
 import {
-  CHANNEL_LABELS, companyDomain, routeLabel, serviceLabel, splitQuote, STATE_LABELS, stateTone, waiting,
+  CHANNEL_LABELS, addressLabel, companyDomain, hasAddress, mailboxLabel, routeLabel, serviceLabel, splitQuote, STATE_LABELS, stateTone, waiting,
   type Channel, type Conversation, type ConversationDetail, type ConversationMessage, type ConversationPage, type ConversationState,
 } from '@/lib/customer-messages';
 import { dataToolsRequest } from '@/lib/api';
@@ -17,6 +17,7 @@ import { Refresh } from './Refresh';
 type Waiting = { waiting: number; overdue: number };
 type Changed = ConversationDetail & Partial<Waiting>;
 const WEBMAIL = 'https://mail.kmerhosting.com/webmail/';
+const BREVO = 'https://conversations-app.brevo.com/';
 const STATES: ConversationState[] = ['to_answer', 'answered', 'done', 'hidden'];
 const errorText = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
 const dateTime = (value: string) => new Date(value).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
@@ -80,9 +81,9 @@ export function MessagesPanel(props: { onNotice: (message: string) => void; onEr
                     <For each={current().conversations}>
                       {(c) => (
                         <TableRow class={c.state === 'to_answer' ? 'abuse-row--unread' : undefined}>
-                          <TableCell class="message-customer"><strong>{c.name || c.address}</strong><Show when={c.name}><span class="table-secondary">{c.address}</span></Show></TableCell>
+                          <TableCell class="message-customer"><strong>{c.name || addressLabel(c.address)}</strong><Show when={c.name}><span class="table-secondary">{addressLabel(c.address)}</span></Show></TableCell>
                           <TableCell class="message-summary"><span class="message-subject">{c.subject || '(no subject)'}</span><span class="table-secondary message-preview">{c.preview || '(no text)'}</span></TableCell>
-                          <TableCell class="message-source">{CHANNEL_LABELS[c.channel]}<span class="table-secondary">{c.reference || `${c.mailbox}@`}</span></TableCell>
+                          <TableCell class="message-source">{CHANNEL_LABELS[c.channel]}<span class="table-secondary">{c.reference || mailboxLabel(c.mailbox)}</span></TableCell>
                           <TableCell class="message-state"><ConversationStatus conversation={c} /></TableCell>
                           <TableCell>{dateTime(c.last_at)}</TableCell>
                           <TableCell><Button kind="ghost" size="sm" disabled={busy()} onClick={() => void open(c)}>Open</Button></TableCell>
@@ -135,7 +136,7 @@ function MessageItem(props: { message: ConversationMessage; customer: string }) 
         <Button kind="ghost" size="sm" aria-expanded={older()} onClick={() => setOlder(!older())}>{older() ? 'Hide earlier messages' : 'Show earlier messages'}</Button>
         <Show when={older()}><p class="report-text table-secondary">{parts().quoted}</p></Show>
       </Show>
-      <Show when={m().attachments.length}><p class="table-secondary">Attached: {m().attachments.join(', ')}. Open them in the mailbox.</p></Show>
+      <Show when={m().attachments.length}><p class="table-secondary">Attached: {m().attachments.join(', ')}. Open them in {m().route === 'brevo' ? 'Brevo' : 'the mailbox'}.</p></Show>
       <Show when={m().delivery === 'refused'}><p class="table-secondary message-late">Refused by the recipient's server: {m().delivery_detail}</p></Show>
     </li>
   );
@@ -160,6 +161,8 @@ function Detail(props: {
   };
   const ignored = () => c().state === 'hidden';
   const domain = () => companyDomain(c().address);
+  // Answered where the customer last wrote: the chat and some mailboxes are in Brevo.
+  const inBrevo = () => props.detail.messages.findLast((m) => m.direction === 'in')?.route === 'brevo';
   return (
     <div class="abuse-detail message-detail">
       <div><Button kind="ghost" size="sm" onClick={props.onBack}>Back to messages</Button></div>
@@ -167,12 +170,12 @@ function Detail(props: {
         <h3>{c().subject || '(no subject)'}</h3>
         <div class="abuse-detail__meta">
           <div><ConversationStatus conversation={c()} /></div>
-          <span class="table-secondary">{[CHANNEL_LABELS[c().channel], c().reference || `${c().mailbox}@kmerhosting.com`].join(' · ')}</span>
+          <span class="table-secondary">{[CHANNEL_LABELS[c().channel], c().reference || mailboxLabel(c().mailbox, 'kmerhosting.com')].join(' · ')}</span>
         </div>
         <div class="lxc-tools__buttons">
           <Show when={c().channel === 'ticket'}><Button size="sm" onClick={() => setTicket(c().id)}>Open the ticket</Button></Show>
           <Show when={c().channel === 'abuse'}><Button size="sm" onClick={props.onOpenReports}>Open abuse reports</Button></Show>
-          <Show when={c().channel === 'email'}><Button size="sm" onClick={() => window.open(WEBMAIL, '_blank', 'noopener,noreferrer')}>Answer in the mailbox</Button></Show>
+          <Show when={c().channel === 'email'}><Button size="sm" onClick={() => window.open(inBrevo() ? BREVO : WEBMAIL, '_blank', 'noopener,noreferrer')}>{inBrevo() ? 'Answer in Brevo' : 'Answer in the mailbox'}</Button></Show>
           <Show when={c().state === 'to_answer'}><Button kind="tertiary" size="sm" disabled={locked()} onClick={() => void act('admin_message_update', { done: true }, 'Marked as done.')}>No reply needed</Button></Show>
           <Show when={c().done_at && c().state === 'done'}><Button kind="tertiary" size="sm" disabled={locked()} onClick={() => void act('admin_message_update', { done: false }, 'Conversation opened again.')}>Open again</Button></Show>
           <Refresh part="admin_message" label="this conversation" hideTime onRefresh={() => props.onOpen(c())} />
@@ -181,7 +184,7 @@ function Detail(props: {
 
       <section class="report-panel">
         <h3>Conversation</h3>
-        <ul class="message-list"><For each={props.detail.messages}>{(m) => <MessageItem message={m} customer={c().name || c().address} />}</For></ul>
+        <ul class="message-list"><For each={props.detail.messages}>{(m) => <MessageItem message={m} customer={c().name || addressLabel(c().address)} />}</For></ul>
       </section>
 
       <section class="report-panel">
@@ -192,11 +195,11 @@ function Detail(props: {
 
       <section class="report-panel">
         <h3>Customer</h3>
-        <Show when={props.detail.account} fallback={<p class="table-secondary">No account uses {c().address}.</p>}>
+        <Show when={props.detail.account} fallback={<p class="table-secondary">{hasAddress(c().address) ? `No account uses ${c().address}.` : 'This visitor left no email address.'}</p>}>
           {(account) => (
             <>
               <dl class="report-fields">
-                <dt>Account</dt><dd>{[account().full_name, account().email].filter(Boolean).join(', ')}<Show when={c().address && c().address !== account().email.toLowerCase()}><span class="table-secondary">Writes from {c().address}</span></Show></dd>
+                <dt>Account</dt><dd>{[account().full_name, account().email].filter(Boolean).join(', ')}<Show when={c().address && c().address !== account().email.toLowerCase()}><span class="table-secondary">Writes from {addressLabel(c().address)}</span></Show></dd>
                 <dt>State</dt><dd><StatusDot status={account().status} /></dd>
                 <dt>Services</dt>
                 <dd><Show when={props.detail.services.length} fallback="None"><ul class="message-services"><For each={props.detail.services}>{(s) => <li>{serviceLabel(s.service_type)}: {s.display_name || s.plan_name || 'no name'} <span class="table-secondary">{[s.status, s.renews_at ? `until ${dateTime(s.renews_at)}` : ''].filter(Boolean).join(', ')}</span></li>}</For></ul></Show></dd>
@@ -215,12 +218,12 @@ function Detail(props: {
               <Button kind="tertiary" size="md" disabled={locked() || !email().includes('@')} onClick={() => void act('admin_message_link', { email: email() }, 'Linked to the account.')}>Link</Button>
             </div>
           </Show>
-          <div class="lxc-tools__buttons">
+          <Show when={hasAddress(c().address)}><div class="lxc-tools__buttons">
             <Show when={!ignored()} fallback={<Button kind="ghost" size="sm" disabled={locked()} onClick={() => void act('admin_message_ignore', { sender: c().address, ignored: false }, 'This sender is no longer ignored.')}>Stop ignoring this sender</Button>}>
               <Button kind="ghost" size="sm" disabled={locked()} onClick={() => void act('admin_message_ignore', { sender: c().address }, `${c().address} is now ignored.`)}>Not a customer: ignore this address</Button>
               <Show when={!props.detail.account && domain()}>{(d) => <Button kind="ghost" size="sm" disabled={locked()} onClick={() => void act('admin_message_ignore', { sender: d() }, `${d()} is now ignored.`)}>Ignore all of {d()}</Button>}</Show>
             </Show>
-          </div>
+          </div></Show>
         </Show>
       </section>
 
