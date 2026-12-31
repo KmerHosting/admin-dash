@@ -5,12 +5,13 @@ import { downloadCsv } from '@/lib/csv';
 import { SectionHeading } from './AdminShell';
 import { StatusDot } from './StatusDot';
 import { createListFilter, createZone, EmptyList, ListBar, ZoneRows } from './ListBar';
+import { utcDay } from '@/lib/utc';
 
 // Accounts created before their email domain was blocked (KmerHosting/kmerhosting-supabase#54).
 // Policy: accounts are kept; this list is for review only, nothing happens automatically.
 
 const reasonName = (key: string) => (key === 'not_accepted' ? 'Refused provider' : 'Disposable domain');
-const date = (value: string | null) => (value ? new Date(value).toLocaleDateString() : 'Never');
+const date = (value: string | null) => (value ? utcDay(value) : 'Never');
 
 export function BlockedDomainUsersPanel(props: { onError: (message: string) => void }) {
   const zone = createZone({ read: async () => (await blockedDomainUsers()).rows, onError: props.onError, message: 'Unable to load the accounts on blocked domains.' });

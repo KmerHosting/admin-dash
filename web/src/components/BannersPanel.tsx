@@ -6,6 +6,7 @@ import { useCanWrite } from '@/lib/permissions';
 import { TableSkeleton } from './Skeletons';
 import { createListFilter, EmptyList, ListBar } from './ListBar';
 import { State } from './StatusDot';
+import { fromUtcInput, toUtcInput, utcDateTime, utcMidnight, utcTime } from '@/lib/utc';
 
 // Promotional banners shown at the top of the website, the Dashboard and LXC
 // (dash repo: site_campaigns table and the dashboard-site-campaigns function).
@@ -34,14 +35,7 @@ const SURFACES: Array<{ key: Surface; label: string }> = [
 ];
 const purposeLabel = (key: string) => PURPOSES.find((item) => item.key === key)?.label || key;
 
-const date = (value: string | null) => value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
-function toLocalInput(iso: string | null) {
-  if (!iso) return '';
-  const value = new Date(iso);
-  if (Number.isNaN(value.getTime())) return '';
-  return new Date(value.getTime() - value.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-}
-const fromLocalInput = (value: string) => value ? new Date(value).toISOString() : '';
+const date = (value: string | null) => value ? utcDateTime(value) : '—';
 const dollars = (micros: number | null) => micros ? String(micros / 1_000_000) : '';
 const micros = (value: string) => value.trim() ? Math.round(Number(value) * 1_000_000) : null;
 
@@ -53,16 +47,16 @@ type Draft = {
 
 // "1er décembre": the short French month ends with a dot ("déc."), which doubled the full stop.
 function frenchDate(value: Date) {
-  const day = Number(value.toLocaleDateString('fr-FR', { day: 'numeric', timeZone: 'Africa/Douala' }));
-  const month = value.toLocaleDateString('fr-FR', { month: 'long', timeZone: 'Africa/Douala' });
+  const day = Number(value.toLocaleDateString('fr-FR', { day: 'numeric', timeZone: 'UTC' }));
+  const month = value.toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' });
   return `${day === 1 ? '1er' : day} ${month}`;
 }
 
 // Same filling as the banner component in the apps, for the preview line.
 function preview(draft: Draft, french: boolean) {
   const minimum = Number(draft.minTopup) || 0;
-  const lastDay = draft.endsAt ? new Date(new Date(draft.endsAt).getTime() - 1000) : null;
-  const end = !lastDay ? '…' : french ? frenchDate(lastDay) : lastDay.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'Africa/Douala' });
+  const lastDay = draft.endsAt ? new Date(Date.parse(`${draft.endsAt}Z`) - 1000) : null;
+  const end = !lastDay ? '…' : `${french ? frenchDate(lastDay) : lastDay.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}, ${utcTime(lastDay)}`;
   return (french ? draft.messageFr : draft.messageEn)
     .replaceAll('{percent}', () => draft.percent || '…')
     .replaceAll('{min}', () => (minimum ? (french ? `${minimum} $` : `$${minimum}`) : ''))
@@ -129,14 +123,13 @@ export function BannersPanel(props: { onNotice: (message: string) => void; onErr
 
   const newCampaign = () => {
     const start = new Date();
-    const end = new Date(start.getTime() + 7 * 86_400_000);
     setFormError('');
     setDraft({
       id: '', label: '', purpose: 'topup_bonus', percent: '20', minTopup: '25', maxBonus: '100', promoCode: '',
       messageEn: '+{percent}% bonus credit on every top-up of {min} or more, until {end}.',
       messageFr: '+{percent} % de crédit offert sur chaque recharge de {min} ou plus, jusqu’au {end}.',
       actionLabelEn: 'Get the offer', actionLabelFr: 'Profiter de l’offre', actionUrl: '', translations: {},
-      surfaces: ['dash', 'website', 'lxc'], startsAt: toLocalInput(start.toISOString()), endsAt: toLocalInput(end.toISOString()), active: true,
+      surfaces: ['dash', 'website', 'lxc'], startsAt: toUtcInput(start.toISOString()), endsAt: toUtcInput(utcMidnight(8)), active: true,
     });
     applyTemplate('topup');
   };
@@ -147,7 +140,7 @@ export function BannersPanel(props: { onNotice: (message: string) => void; onErr
       minTopup: dollars(campaign.minTopupMicros), maxBonus: dollars(campaign.maxBonusMicros), promoCode: campaign.promoCode || '',
       messageEn: campaign.message.en, messageFr: campaign.message.fr, actionLabelEn: campaign.actionLabel.en || '', actionLabelFr: campaign.actionLabel.fr || '',
       translations: campaign.translations || {},
-      actionUrl: campaign.actionUrl || '', surfaces: campaign.surfaces, startsAt: toLocalInput(campaign.startsAt), endsAt: toLocalInput(campaign.endsAt), active: campaign.active,
+      actionUrl: campaign.actionUrl || '', surfaces: campaign.surfaces, startsAt: toUtcInput(campaign.startsAt), endsAt: toUtcInput(campaign.endsAt), active: campaign.active,
     });
   };
 
@@ -163,7 +156,7 @@ export function BannersPanel(props: { onNotice: (message: string) => void; onErr
           id: current.id || undefined, label: current.label, purpose: current.purpose, percent: current.percent ? Number(current.percent) : null,
           minTopupMicros: micros(current.minTopup), maxBonusMicros: micros(current.maxBonus), promoCode: current.promoCode,
           messageEn: current.messageEn, messageFr: current.messageFr, actionLabelEn: current.actionLabelEn, actionLabelFr: current.actionLabelFr,
-          translations: current.translations, actionUrl: current.actionUrl, surfaces: current.surfaces, startsAt: fromLocalInput(current.startsAt), endsAt: fromLocalInput(current.endsAt), active: current.active,
+          translations: current.translations, actionUrl: current.actionUrl, surfaces: current.surfaces, startsAt: fromUtcInput(current.startsAt), endsAt: fromUtcInput(current.endsAt), active: current.active,
         },
       });
       setCampaigns(response.campaigns);
@@ -254,8 +247,8 @@ export function BannersPanel(props: { onNotice: (message: string) => void; onErr
                   <Show when={current().purpose === 'promo_code'}>
                     <TextInput id="banner-code" labelText="Promo code" helperText="Must exist in the Promo codes tab." value={current().promoCode} onInput={(event) => { const value = event.currentTarget.value.toUpperCase(); event.currentTarget.value = value; setDraft({ ...current(), promoCode: value }); }} />
                   </Show>
-                  <TextInput id="banner-starts" labelText="Starts" type="datetime-local" value={current().startsAt} onInput={(event) => setDraft({ ...current(), startsAt: event.currentTarget.value })} />
-                  <TextInput id="banner-ends" labelText="Ends" helperText="The banner and the bonus stop at this time." type="datetime-local" value={current().endsAt} onInput={(event) => setDraft({ ...current(), endsAt: event.currentTarget.value })} />
+                  <TextInput id="banner-starts" labelText="Starts" helperText="In UTC." type="datetime-local" value={current().startsAt} onInput={(event) => setDraft({ ...current(), startsAt: event.currentTarget.value })} />
+                  <TextInput id="banner-ends" labelText="Ends" helperText="In UTC. The banner and the bonus stop at this time." type="datetime-local" value={current().endsAt} onInput={(event) => setDraft({ ...current(), endsAt: event.currentTarget.value })} />
                   <Select id="banner-template" labelText="Ready message" helperText="Fills the message and the button in every language." value="" options={[{ value: '', text: 'Choose a message' }, ...CAMPAIGN_TEMPLATES.map((item) => ({ value: item.key, text: item.label }))]} onChange={(event) => { applyTemplate(event.currentTarget.value); event.currentTarget.value = ''; }} />
                   <TextInput id="banner-message-en" labelText="Message (English)" helperText="You can use {percent}, {min}, {code} and {end}; they follow the settings above." value={current().messageEn} onInput={(event) => setDraft({ ...current(), messageEn: event.currentTarget.value })} />
                   <TextInput id="banner-message-fr" labelText="Message (French)" value={current().messageFr} onInput={(event) => setDraft({ ...current(), messageFr: event.currentTarget.value })} />

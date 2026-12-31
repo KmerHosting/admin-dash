@@ -3,6 +3,7 @@ import { Button, Modal, Select, Table, TableBody, TableCell, TableContainer, Tab
 import { affiliateProgramRequest } from '@/lib/api';
 import { createListFilter, EmptyList, ListBar } from './ListBar';
 import { State } from './StatusDot';
+import { utcDay } from '@/lib/utc';
 
 // Payout requests of affiliates (dash repo, affiliate-program function, admin_payout_update).
 export type PayoutRequest = {
@@ -17,7 +18,7 @@ export type PayoutProgram = 'affiliate' | 'referral';
 const TAG: Record<string, 'blue' | 'green' | 'red' | 'teal'> = { requested: 'blue', processing: 'teal', paid: 'green', rejected: 'red' };
 const KIND: Record<string, string> = { bank: 'Bank transfer', paypal: 'PayPal', mobile_money: 'Mobile Money', stripe: 'Stripe' };
 const usd = (micros: number) => `$${(Number(micros || 0) / 1_000_000).toFixed(2)}`;
-const formatDate = (value: string | null) => (value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value)) : '—');
+const formatDate = (value: string | null) => (value ? utcDay(value) : '—');
 
 const FILTERS = [
   { value: 'open', text: 'Open' },

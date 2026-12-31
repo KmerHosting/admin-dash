@@ -168,7 +168,7 @@ function LatestVisits(props: { body: () => Record<string, unknown>; when: () => 
               <For each={list.rows()}>
                 {(row) => (
                   <TableRow>
-                    <TableCell>{new Date(row.occurred_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</TableCell>
+                    <TableCell>{new Date(row.occurred_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })}</TableCell>
                     <TableCell>{row.source}<Show when={row.campaign || row.medium}><span class="table-secondary">{[row.campaign, row.medium].filter(Boolean).join(', ')}</span></Show></TableCell>
                     <TableCell>{row.page}<Show when={row.site && row.site !== 'website'}><span class="table-secondary">{SITES[row.site!] ?? row.site}</span></Show></TableCell>
                     <TableCell>{row.kind === 'visit' ? 'Opened the site' : <>{row.label || shortTarget(row.target)}<span class="table-secondary">{shortTarget(row.target)}</span></>}</TableCell>

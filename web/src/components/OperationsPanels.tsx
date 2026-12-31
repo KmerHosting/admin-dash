@@ -51,12 +51,13 @@ import { bucketMinutes, bucketText, inPeriodText, periodText, timePoints, type P
 import { PeriodSelect } from './ListBar';
 import { Refresh } from './Refresh';
 import { OverviewSkeleton, TableSkeleton } from './Skeletons';
+import { utcDateTime, utcDay } from '@/lib/utc';
 
 function date(value: string | null | undefined, withTime = true) {
   if (!value) return '—';
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return '—';
-  return new Intl.DateTimeFormat('en-GB', withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }).format(parsed);
+  return (withTime ? utcDateTime : utcDay)(parsed);
 }
 
 function usd(value: number) {

@@ -1,8 +1,9 @@
+import { utcDateTime, utcDay } from '@/lib/utc';
 export function formatDate(value: string | null | undefined, withTime = false) {
   if (!value) return '—';
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return '—';
-  return new Intl.DateTimeFormat('en-GB', withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }).format(parsed);
+  return (withTime ? utcDateTime : utcDay)(parsed);
 }
 
 export function formatUsdMicros(value: number | null | undefined) {

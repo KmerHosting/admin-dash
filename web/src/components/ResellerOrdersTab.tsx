@@ -6,6 +6,7 @@ import { useConfirm } from './ConfirmDialog';
 import { StatusDot } from './StatusDot';
 import { TableSkeleton } from './Skeletons';
 import { createListFilter, EmptyList, ListBar } from './ListBar';
+import { utcDateTime } from '@/lib/utc';
 
 // Reseller orders (partner-program function: admin_reseller_orders, _activate, _cancel, _suspend,
 // _reactivate, _end). An order stays pending, with its net amount held, until the admin puts the
@@ -24,7 +25,7 @@ type ResellerOrder = {
 
 const PRODUCT: Record<string, string> = { da: 'Reseller Hosting DirectAdmin', vps: 'Reseller VPS Server' };
 const usd = (value: number | null | undefined) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(value || 0));
-const formatDate = (value: string | null | undefined) => (value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—');
+const formatDate = (value: string | null | undefined) => (value ? utcDateTime(value) : '—');
 
 const FILTERS = [
   { value: 'pending', text: 'Pending' },

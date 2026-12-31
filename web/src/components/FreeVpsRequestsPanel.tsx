@@ -9,6 +9,7 @@ import { StatusDot } from './StatusDot';
 import { createListFilter, createZone, EmptyList, ListBar, ZoneRows } from './ListBar';
 import { forgetPart, partState } from '@/lib/parts';
 import { ANY_TIME, createPeriod } from '@/lib/period';
+import { utcDateTime } from '@/lib/utc';
 
 // Free VPS requests: an administrator reviews them here. The free server only depends on this approval.
 // Approving only marks the request; the LXC portal creates the free server afterwards (admin-data-tools function).
@@ -31,7 +32,7 @@ const FILTERS = [
   { value: 'rejected', text: 'Rejected' },
   { value: 'cancelled', text: 'Cancelled' },
 ];
-const formatDate = (value: string | null | undefined) => (value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—');
+const formatDate = (value: string | null | undefined) => (value ? utcDateTime(value) : '—');
 
 export function FreeVpsRequestsPanel(props: { onNotice: (message: string) => void; onError: (message: string) => void }) {
   const canWrite = useCanWrite();

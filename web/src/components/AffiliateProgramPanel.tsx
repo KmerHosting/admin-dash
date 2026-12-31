@@ -8,6 +8,7 @@ import { AffiliatePayoutsTab, type PayoutRequest } from './AffiliatePayoutsTab';
 import { TableSkeleton } from './Skeletons';
 import { createListFilter, EmptyList, ListBar } from './ListBar';
 import { State } from './StatusDot';
+import { utcDay } from '@/lib/utc';
 
 // Affiliate program for promoters (bloggers, creators, communities): dash repo, affiliate-program function.
 // Applications from kmerhosting.com/affiliates/apply -> approval creates the affiliate account (code, rate)
@@ -34,7 +35,7 @@ const STATUS_TAG: Record<string, 'blue' | 'green' | 'red' | 'gray' | 'teal' | 'm
 const statusLabel = (status: string) => status.charAt(0).toUpperCase() + status.slice(1);
 const usd = (micros: number | null | undefined) => `$${(Number(micros || 0) / 1_000_000).toFixed(2)}`;
 const percent = (bps: number) => `${(Number(bps || 0) / 100).toFixed(2).replace(/\.?0+$/, '')}%`;
-const formatDate = (value: string | null | undefined) => (value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value)) : '—');
+const formatDate = (value: string | null | undefined) => (value ? utcDay(value) : '—');
 
 const APPLICATION_FILTERS = [{ value: 'new', text: 'New' }, { value: 'approved', text: 'Approved' }, { value: 'rejected', text: 'Rejected' }, { value: 'all', text: 'All statuses' }];
 const COMMISSION_FILTERS = [{ value: 'approved', text: 'Ready to pay' }, { value: 'pending', text: 'Pending validation' }, { value: 'paid', text: 'Paid' }, { value: 'reversed', text: 'Reversed' }, { value: 'all', text: 'All statuses' }];

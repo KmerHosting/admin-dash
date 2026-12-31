@@ -8,6 +8,7 @@ import { CarbonThresholdChart } from './CarbonDataVisualization';
 import { LxcActionDialog, LxcLiveChecks, LxcLogsModal, LxcState, LxcTerminalModal, type LxcAction, type LxcTarget } from './LxcServerTools';
 import { StatusDot } from './StatusDot';
 import { createListFilter, createZone, EmptyList, ListBar, ZoneRows } from './ListBar';
+import { utcDateTime, utcDay } from '@/lib/utc';
 
 // Abuse / suspicious-traffic alerts raised by ops/abuse-analyzer on the LXC hosts. Alerts never
 // act by themselves and nothing reaches the customer unless the admin sends a notice. The admin
@@ -105,7 +106,7 @@ export function AbuseAlertsPanel(props: { onNotice: (message: string) => void; o
                           <TableCell>{a.instance?.hostname || a.lxd_name}<span class="table-secondary">{a.host_id} · {a.ownerEmail || 'no owner found'}</span></TableCell>
                           <TableCell><StatusDot status={a.severity} tone={severityTone(a.severity)} /></TableCell>
                           <TableCell><StatusDot status={STATUS_LABELS[a.status]} tone={statusTone(a.status)} /><Show when={a.occurrences > 1}><span class="table-secondary">Seen {a.occurrences} times</span></Show></TableCell>
-                          <TableCell>{new Date(a.last_seen_at).toLocaleString()}</TableCell>
+                          <TableCell>{utcDateTime(a.last_seen_at)}</TableCell>
                           <TableCell><Button kind="ghost" size="sm" onClick={() => setSelectedId(a.id)}>Investigate</Button></TableCell>
                         </TableRow>
                       )}
@@ -129,7 +130,7 @@ export function AbuseAlertsPanel(props: { onNotice: (message: string) => void; o
                             <TableCell>{signalLabel(e.signal)}</TableCell>
                             <TableCell>{e.host_id} · {e.lxd_name || 'every container'} · {e.destination || 'any destination'}</TableCell>
                             <TableCell>{e.note}</TableCell>
-                            <TableCell>{new Date(e.created_at).toLocaleDateString()}</TableCell>
+                            <TableCell>{utcDay(e.created_at)}</TableCell>
                             <TableCell><Button kind="danger--ghost" size="sm" disabled={!canWrite()} onClick={() => void removeException(e.id)}>Remove</Button></TableCell>
                           </TableRow>
                         )}
@@ -171,7 +172,7 @@ function AlertDetail(props: { alert: AbuseAlert; canWrite: boolean; onBack: () =
           <div class="abuse-detail__meta">
             <StatusDot status={a().severity} tone={severityTone(a().severity)} />
             <StatusDot status={STATUS_LABELS[a().status]} tone={statusTone(a().status)} />
-            <span class="table-secondary">First seen {new Date(a().first_seen_at).toLocaleString()} · last seen {new Date(a().last_seen_at).toLocaleString()} · {a().occurrences} time{a().occurrences > 1 ? 's' : ''}</span>
+            <span class="table-secondary">First seen {utcDateTime(a().first_seen_at)} · last seen {utcDateTime(a().last_seen_at)} · {a().occurrences} time{a().occurrences > 1 ? 's' : ''}</span>
           </div>
           <Show when={a().note}><p class="table-secondary">Note: {a().note}{a().handledByEmail ? ` (${a().handledByEmail})` : ''}</p></Show>
           <Show when={a().customer_notified_at}><p class="table-secondary">Customer notified {new Date(String(a().customer_notified_at)).toLocaleString()}</p></Show>

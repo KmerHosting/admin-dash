@@ -5,6 +5,7 @@ import { platformStatus, setPlatformStatus, type PlatformTarget, type PlatformTa
 import { CardsSkeleton } from './Skeletons';
 import { Refresh } from './Refresh';
 import { State } from './StatusDot';
+import { toUtcInput } from '@/lib/utc';
 
 const targets: { key: PlatformTarget; title: string; address: string; effect: string }[] = [
   { key: 'website', title: 'Website', address: 'kmerhosting.com', effect: 'Every page answers HTTP 503 with the maintenance screen.' },
@@ -14,16 +15,9 @@ const targets: { key: PlatformTarget; title: string; address: string; effect: st
 
 type Draft = { maintenance: boolean; reason: string; expectedEnd: string };
 
-// <input type="datetime-local"> works in local time without a zone; these convert to and from ISO.
-export function toLocalInput(iso: string | null) {
-  if (!iso) return '';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-}
 
 function draftOf(state: PlatformTargetState | undefined): Draft {
-  return { maintenance: Boolean(state?.maintenance), reason: state?.reason ?? '', expectedEnd: toLocalInput(state?.expectedEnd ?? null) };
+  return { maintenance: Boolean(state?.maintenance), reason: state?.reason ?? '', expectedEnd: toUtcInput(state?.expectedEnd ?? null) };
 }
 
 export function MaintenancePanel(props: { onNotice: (message: string) => void; onError: (message: string) => void }) {
@@ -44,7 +38,7 @@ export function MaintenancePanel(props: { onNotice: (message: string) => void; o
 
   const save = async (target: PlatformTarget) => {
     const draft = drafts()![target];
-    const expectedEnd = draft.expectedEnd ? new Date(draft.expectedEnd) : null;
+    const expectedEnd = draft.expectedEnd ? new Date(`${draft.expectedEnd}Z`) : null;
     if (draft.maintenance && expectedEnd && expectedEnd.getTime() <= Date.now()) {
       props.onError('The expected end must be in the future. Leave it empty to show "back soon".');
       return;
@@ -71,7 +65,7 @@ export function MaintenancePanel(props: { onNotice: (message: string) => void; o
             {(target) => {
               const draft = () => drafts()![target.key];
               const live = () => saved()![target.key];
-              const changed = () => draft().maintenance !== live().maintenance || draft().reason.trim() !== (live().reason ?? '') || draft().expectedEnd !== toLocalInput(live().expectedEnd);
+              const changed = () => draft().maintenance !== live().maintenance || draft().reason.trim() !== (live().reason ?? '') || draft().expectedEnd !== toUtcInput(live().expectedEnd);
               return (
                 <Layer withBackground class="admin-maintenance__card">
                   <div class="admin-maintenance__head">
@@ -81,7 +75,7 @@ export function MaintenancePanel(props: { onNotice: (message: string) => void; o
                   <p class="admin-maintenance__effect">{target.effect}</p>
                   <Toggle id={`maintenance-${target.key}`} labelText="Maintenance mode" labelA="Off" labelB="On" toggled={draft().maintenance} readOnly={!canWrite()} disabled={!canWrite()} onToggle={(checked) => update(target.key, { maintenance: checked })} />
                   <TextArea id={`maintenance-reason-${target.key}`} labelText="Reason shown to visitors (optional)" placeholder="We are upgrading the platform." rows={3} maxCount={500} enableCounter value={draft().reason} disabled={!canWrite() || !draft().maintenance} onInput={(event) => update(target.key, { reason: event.currentTarget.value })} />
-                  <TextInput id={`maintenance-end-${target.key}`} type="datetime-local" labelText="Expected back (optional, your local time)" helperText="Visitors see it in their own time zone." value={draft().expectedEnd} disabled={!canWrite() || !draft().maintenance} onInput={(event) => update(target.key, { expectedEnd: event.currentTarget.value })} />
+                  <TextInput id={`maintenance-end-${target.key}`} type="datetime-local" labelText="Expected back (optional, UTC)" helperText="Visitors see it in their own time zone." value={draft().expectedEnd} disabled={!canWrite() || !draft().maintenance} onInput={(event) => update(target.key, { expectedEnd: event.currentTarget.value })} />
                   <Button size="md" kind={draft().maintenance ? 'danger' : 'primary'} renderIcon={Save} disabled={!canWrite() || !changed() || saving() !== null} onClick={() => void save(target.key)}>
                     {saving() === target.key ? 'Saving…' : draft().maintenance ? 'Save and show maintenance' : 'Save and reopen'}
                   </Button>

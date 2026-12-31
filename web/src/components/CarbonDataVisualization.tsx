@@ -155,6 +155,8 @@ export function CarbonThresholdChart(props: { title: string; description: string
     for (const p of props.points) {
       const date = new Date(p.t);
       if (Number.isNaN(date.getTime()) || !Number.isFinite(p.v)) continue;
+      // The chart writes the browser's time: moved by the offset, its axis reads in UTC.
+      date.setMinutes(date.getMinutes() + date.getTimezoneOffset());
       rows.push({ group: 'Measured', date, value: p.v });
       if (props.threshold != null) rows.push({ group: 'Threshold', date, value: props.threshold });
       if (props.baseline != null) rows.push({ group: 'Usual level', date, value: props.baseline });

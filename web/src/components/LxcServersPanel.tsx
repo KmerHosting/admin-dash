@@ -4,6 +4,7 @@ import { dataToolsRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
 import { actionsFor, LxcActionDialog, LxcLogsModal, LxcState, LxcTerminalModal, type LxcAction, type LxcTarget } from './LxcServerTools';
 import { createListFilter, createZone, EmptyList, ListBar, ZoneRows } from './ListBar';
+import { utcDay } from '@/lib/utc';
 
 // Every customer LXC server on every host, with its owner. Admins can start, stop, restart,
 // freeze/unfreeze, open a root terminal and read the logs. No delete or reinstall here.
@@ -112,7 +113,7 @@ export function LxcServersPanel(props: { onNotice: (message: string) => void; on
                             )}
                           </Show>
                         </TableCell>
-                        <TableCell>{s.renewsAt ? new Date(s.renewsAt).toLocaleDateString() : '—'}</TableCell>
+                        <TableCell>{s.renewsAt ? utcDay(s.renewsAt) : '—'}</TableCell>
                         <TableCell>
                           <div class="lxc-actions">
                             <For each={actionsFor(s.status)}>

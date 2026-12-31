@@ -12,6 +12,7 @@ import { useConfirm } from './ConfirmDialog';
 import { createListFilter, createZone, EmptyList, ListBar, ZoneRows } from './ListBar';
 import { TruncationNotice } from './ListTools';
 import { StatusDot } from './StatusDot';
+import { utcDateTime } from '@/lib/utc';
 
 // Customers waiting for a Free VPS, first come first. "Allow order" invites them for 7 days (email and
 // dashboard notification). There is no limit, only a warning when the servers are loaded.
@@ -19,7 +20,7 @@ import { StatusDot } from './StatusDot';
 const PAGE_SIZE = 50;
 const SERVER_LIMIT = 1000;
 const errorText = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
-const formatDate = (value: string | null) => (value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—');
+const formatDate = (value: string | null) => (value ? utcDateTime(value) : '—');
 const people = (count: number) => `${count} ${count === 1 ? 'person' : 'people'}`;
 function displayName(type: 'region' | 'language', code: string | null) {
   if (!code) return '';

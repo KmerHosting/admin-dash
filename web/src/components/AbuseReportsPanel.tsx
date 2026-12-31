@@ -6,13 +6,14 @@ import { useCanWrite } from '@/lib/permissions';
 import { ANY_TIME, createPeriod } from '@/lib/period';
 import { StatusDot } from './StatusDot';
 import { createListFilter, createZone, EmptyList, ListBar, Pager, ZoneRows } from './ListBar';
+import { utcDateTime } from '@/lib/utc';
 
 // Abuse reports sent with the form of kmerhosting.com. A decision only changes the report: nothing
 // is suspended and nobody gets an email. Loaded once when the page opens, then with Refresh.
 
 type Page = { reports: AbuseReport[]; total: number; page: number; pageSize: number; newCount: number };
 const errorText = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
-const dateTime = (value: string) => new Date(value).toLocaleString();
+const dateTime = (value: string) => utcDateTime(value);
 
 export function AbuseReportsPanel(props: { onNotice: (message: string) => void; onError: (message: string) => void; onOpenCustomer: (userId: string) => void; onNewCount: (count: number) => void }) {
   const [status, setStatus] = createSignal('open');
