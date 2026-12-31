@@ -4,6 +4,7 @@ import { dataToolsRequest } from '@/lib/api';
 import { useCanWrite } from '@/lib/permissions';
 import { ANY_TIME, createPeriod } from '@/lib/period';
 import { createZone, EmptyList, ListBar, Pager, ZoneRows } from './ListBar';
+import { utcDay } from '@/lib/utc';
 
 // Signup email guard: domains refused at signup (disposable and temporary email services).
 // The rule runs in the Supabase Auth "before user created" hook; subdomains match too.
@@ -79,7 +80,7 @@ export function BlockedDomainsPanel(props: { onNotice: (message: string) => void
                       <TableRow>
                         <TableCell><strong>{row.domain}</strong></TableCell>
                         <TableCell>{row.reason}</TableCell>
-                        <TableCell>{new Date(row.added_at).toLocaleDateString()}</TableCell>
+                        <TableCell>{utcDay(row.added_at)}</TableCell>
                         <TableCell>
                           <Button kind="ghost" size="sm" disabled={busy() || !canWrite()} onClick={() => void run('admin_blocked_domain_remove', { domain: row.domain }, `${row.domain} is allowed again.`)}>Remove</Button>
                         </TableCell>

@@ -5,6 +5,7 @@ import { useCanWrite } from '@/lib/permissions';
 import { ANY_TIME, createPeriod } from '@/lib/period';
 import { createListFilter, createZone, EmptyList, ListBar, ZoneRows } from './ListBar';
 import { State } from './StatusDot';
+import { utcDay } from '@/lib/utc';
 
 // Refund requests: 30 days for Shared Hosting, 72 hours for the first paid VPS of an account
 // (admin-data-tools function). Approving credits the customer's KmerHosting account balance and
@@ -24,7 +25,7 @@ type RefundRequest = {
 const STATUS_TAG: Record<string, 'blue' | 'green' | 'red' | 'gray'> = { requested: 'blue', approved: 'green', refunded: 'green', rejected: 'red' };
 const STATUS_LABEL: Record<string, string> = { requested: 'In review', approved: 'Approved', refunded: 'Refunded to credit', rejected: 'Declined' };
 const usd = (value: number) => `$${Number(value || 0).toFixed(2)}`;
-const formatDate = (value: string | null | undefined) => (value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value)) : '—');
+const formatDate = (value: string | null | undefined) => (value ? utcDay(value) : '—');
 
 const PRODUCT_LABEL: Record<string, string> = { hosting: 'Shared Hosting', lxc: 'VPS Hosting (LXC)' };
 const productLabel = (row: RefundRequest) => PRODUCT_LABEL[row.product || 'hosting'] || row.product || '—';

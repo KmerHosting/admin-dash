@@ -16,6 +16,7 @@ import { authRequest } from '@/lib/api';
 import { Refresh } from './Refresh';
 import { State } from './StatusDot';
 import { LinesSkeleton } from './Skeletons';
+import { utcDateTime } from '@/lib/utc';
 
 export const supportStatuses = [
   ['open', 'Open'],
@@ -72,7 +73,7 @@ type Thread = {
   messages: ThreadMessage[];
 };
 
-const when = (value: string) => new Date(value).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+const when = (value: string) => utcDateTime(value);
 
 /** Read a customer request, reply to it and set its status. */
 export function SupportThreadModal(props: {

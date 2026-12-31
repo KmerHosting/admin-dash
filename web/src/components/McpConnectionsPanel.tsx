@@ -5,9 +5,10 @@ import { useCanWrite } from '@/lib/permissions';
 import type { OAuthClient, OAuthConnection } from '@/lib/admin-types';
 import { TableSkeleton } from './Skeletons';
 import { State } from './StatusDot';
+import { utcDateTime } from '@/lib/utc';
 
 function date(value: string | null) {
-  return value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
+  return value ? utcDateTime(value) : '—';
 }
 
 export function McpConnectionsPanel(props: {

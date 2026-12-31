@@ -5,6 +5,7 @@ import { StatusDot } from './StatusDot';
 import { LinesSkeleton } from './Skeletons';
 import { Refresh } from './Refresh';
 import { State } from './StatusDot';
+import { utcDateTime, utcTime } from '@/lib/utc';
 
 // Tools shared by the LXC servers page and the abuse alerts page: power actions (with an optional,
 // off-by-default in-app notice to the customer), the admin terminal, logs and read-only live checks.
@@ -205,14 +206,14 @@ export function LxcLogsModal(props: { target: LxcTarget | null; onClose: () => v
               <h3>Admin actions</h3>
               <Show when={data().adminActions.length} fallback={<p class="table-secondary">No admin action on this server.</p>}>
                 <ul class="lxc-tools__list">
-                  <For each={data().adminActions}>{(a) => <li><span>{new Date(a.created_at).toLocaleString()}</span> <strong>{a.action.replace('admin.lxc.', '')}</strong> <span class="table-secondary">{a.adminEmail}</span></li>}</For>
+                  <For each={data().adminActions}>{(a) => <li><span>{utcDateTime(a.created_at)}</span> <strong>{a.action.replace('admin.lxc.', '')}</strong> <span class="table-secondary">{a.adminEmail}</span></li>}</For>
                 </ul>
               </Show>
             </section>
             <section class="lxc-tools__block">
               <h3>Server history</h3>
               <ul class="lxc-tools__list">
-                <For each={events()}>{(e) => <li><span>{new Date(String(e.createdAt || e.created_at)).toLocaleString()}</span> <State type={e.level === 'error' ? 'red' : e.level === 'warning' ? 'warm-gray' : 'gray'}>{e.level}</State> {e.message}</li>}</For>
+                <For each={events()}>{(e) => <li><span>{utcDateTime(String(e.createdAt || e.created_at))}</span> <State type={e.level === 'error' ? 'red' : e.level === 'warning' ? 'warm-gray' : 'gray'}>{e.level}</State> {e.message}</li>}</For>
               </ul>
             </section>
             <Block title="Recent errors (journal)" text={data().errors} />
@@ -259,7 +260,7 @@ export function LxcLiveChecks(props: { instanceId: string; alertId?: string }) {
           const r = () => results()[c.key];
           return (
             <section class="lxc-tools__block">
-              <h3>{c.label} <Show when={r() && 'ranAt' in r()!}><span class="table-secondary">{new Date((r() as { ranAt: string }).ranAt).toLocaleTimeString()}</span></Show></h3>
+              <h3>{c.label} <Show when={r() && 'ranAt' in r()!}><span class="table-secondary">{utcTime((r() as { ranAt: string }).ranAt)}</span></Show></h3>
               <Show when={r() && 'error' in r()!} fallback={<pre class="lxc-tools__pre">{(r() as { output: string }).output || 'No output.'}</pre>}>
                 <InlineNotification kind="error" lowContrast hideCloseButton title={(r() as { error: string }).error} />
               </Show>

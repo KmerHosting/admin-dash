@@ -69,7 +69,7 @@ export function timePoints<T extends { key: number | string }>(rows: T[], minute
   for (let at = first; at <= last; at += step) {
     const date = new Date(at * 1000);
     const label = bucket === DAY ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
-      : date.toLocaleString('en-US', minutes > DAY ? { month: 'short', day: 'numeric', hour: 'numeric' } : bucket === HOUR ? { hour: 'numeric' } : { hour: 'numeric', minute: '2-digit' });
+      : date.toLocaleString('en-US', minutes > DAY ? { month: 'short', day: 'numeric', hour: 'numeric', timeZone: 'UTC' } : bucket === HOUR ? { hour: 'numeric', timeZone: 'UTC' } : { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
     points.push({ label, row: known.get(at) });
   }
   return points;

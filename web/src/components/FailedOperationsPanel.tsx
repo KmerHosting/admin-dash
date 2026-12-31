@@ -6,6 +6,7 @@ import { useCanWrite } from '@/lib/permissions';
 import { ANY_TIME, createPeriod } from '@/lib/period';
 import { StatusDot } from './StatusDot';
 import { createListFilter, createZone, EmptyList, ListBar, ZoneRows } from './ListBar';
+import { utcDateTime } from '@/lib/utc';
 
 // What still failed after its automatic retry: actions on the sites, emails, jobs. Kept 90 days.
 export function FailedOperationsPanel(props: { onError: (message: string) => void; onRead: () => void }) {
@@ -56,7 +57,7 @@ export function FailedOperationsPanel(props: { onError: (message: string) => voi
                         <TableCell>{row.email || 'Unknown'}</TableCell>
                         <TableCell><StatusDot status={failureStatus(row)} tone={failureTone(row)} /></TableCell>
                         <TableCell>{row.attempts}<Show when={row.occurrences > 1}><span class="table-secondary">Seen {row.occurrences} times</span></Show></TableCell>
-                        <TableCell>{new Date(row.last_at).toLocaleString()}</TableCell>
+                        <TableCell>{utcDateTime(row.last_at)}</TableCell>
                         <TableCell><Show when={!row.read_at && row.status !== 'recovered'}><Button kind="ghost" size="sm" disabled={!canWrite()} onClick={() => void markRead([row.id])}>Mark as read</Button></Show></TableCell>
                       </TableRow>
                     )}

@@ -7,6 +7,7 @@ import { TableSkeleton } from './Skeletons';
 import { createListFilter, EmptyList, ListBar } from './ListBar';
 import { createPeriod } from '@/lib/period';
 import { State } from './StatusDot';
+import { fromUtcInput, toUtcInput, utcDateTime, utcMidnight } from '@/lib/utc';
 
 // Promo codes and free service grants (dash repo, 20261123090000_free_service_grants_and_promo_codes.sql).
 // Support staff can read this page; only administrators can save (enforced by dashboard-auth).
@@ -52,17 +53,7 @@ const GRANT_PLANS: Record<string, Array<{ code: string; label: string }>> = {
 };
 
 const usd = (micros: number) => `$${(micros / 1_000_000).toFixed(2)}`;
-const date = (value: string | null) => value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
-function toLocalInput(iso: string | null) {
-  if (!iso) return '';
-  const value = new Date(iso);
-  if (Number.isNaN(value.getTime())) return '';
-  // Keep the seconds, so an end time like 23:59:59 is not cut to 23:59:00 when a code is edited.
-  return new Date(value.getTime() - value.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
-}
-// Dates are entered and shown in the browser's time zone.
-const TIME_ZONE = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : '';
-const fromLocalInput = (value: string) => value ? new Date(value).toISOString() : '';
+const date = (value: string | null) => value ? utcDateTime(value) : '—';
 
 const PERIODS = [
   { months: 1, label: 'Any billing period' }, { months: 3, label: '3 months or more' },
@@ -162,22 +153,21 @@ export function OffersPanel(props: { onNotice: (message: string) => void; onErro
 
   const newPromo = () => {
     const start = new Date();
-    const end = new Date(start.getTime() + 30 * 86_400_000);
     setFormError('');
-    setPromoDraft({ code: '', percent: '10', startsAt: toLocalInput(start.toISOString()), endsAt: toLocalInput(end.toISOString()), products: DEFAULT_PRODUCTS, active: true, description: '', minMonths: '1', oncePerAccount: true, existing: false });
+    setPromoDraft({ code: '', percent: '10', startsAt: toUtcInput(start.toISOString(), 19), endsAt: toUtcInput(utcMidnight(31), 19), products: DEFAULT_PRODUCTS, active: true, description: '', minMonths: '1', oncePerAccount: true, existing: false });
   };
   const editPromo = (code: PromoCode) => {
     setFormError('');
-    setPromoDraft({ code: code.code, percent: String(code.percent), startsAt: toLocalInput(code.startsAt), endsAt: toLocalInput(code.endsAt), products: code.products, active: code.active, description: code.description || '', minMonths: String(code.minMonths || 1), oncePerAccount: code.oncePerAccount !== false, existing: true });
+    setPromoDraft({ code: code.code, percent: String(code.percent), startsAt: toUtcInput(code.startsAt, 19), endsAt: toUtcInput(code.endsAt, 19), products: code.products, active: code.active, description: code.description || '', minMonths: String(code.minMonths || 1), oncePerAccount: code.oncePerAccount !== false, existing: true });
   };
   const newGrant = () => {
     const deadline = new Date(Date.now() + 365 * 86_400_000);
     setFormError('');
-    setGrantDraft({ id: '', campaign: '', campaignTitle: '', email: '', fullName: '', product: 'shared', planCode: 'cp-pro', freeMonths: '12', claimDeadline: toLocalInput(deadline.toISOString()), note: '' });
+    setGrantDraft({ id: '', campaign: '', campaignTitle: '', email: '', fullName: '', product: 'shared', planCode: 'cp-pro', freeMonths: '12', claimDeadline: toUtcInput(deadline.toISOString(), 19), note: '' });
   };
   const editGrant = (grant: Grant) => {
     setFormError('');
-    setGrantDraft({ id: grant.id, campaign: grant.campaign, campaignTitle: grant.campaignTitle, email: grant.email, fullName: grant.fullName || '', product: grant.product, planCode: grant.planCode, freeMonths: String(grant.freeMonths), claimDeadline: toLocalInput(grant.claimDeadline), note: grant.note || '' });
+    setGrantDraft({ id: grant.id, campaign: grant.campaign, campaignTitle: grant.campaignTitle, email: grant.email, fullName: grant.fullName || '', product: grant.product, planCode: grant.planCode, freeMonths: String(grant.freeMonths), claimDeadline: toUtcInput(grant.claimDeadline, 19), note: grant.note || '' });
   };
 
   const submitPromo = () => {
@@ -191,10 +181,10 @@ export function OffersPanel(props: { onNotice: (message: string) => void; onErro
     else if (!Number.isInteger(percent) || percent < 1 || percent > 100) problem = 'Enter a whole discount from 1 to 100%.';
     else if (!current.products.length) problem = 'Choose at least one service.';
     else if (!current.startsAt || !current.endsAt) problem = 'Enter both dates.';
-    else if (Date.parse(fromLocalInput(current.endsAt)) <= Date.parse(fromLocalInput(current.startsAt))) problem = 'The end date must be after the start date.';
+    else if (Date.parse(fromUtcInput(current.endsAt)) <= Date.parse(fromUtcInput(current.startsAt))) problem = 'The end date must be after the start date.';
     if (problem) { setFormError(problem); return; }
     void save('/admin/offers/promo/save', {
-      code, percent, startsAt: fromLocalInput(current.startsAt), endsAt: fromLocalInput(current.endsAt),
+      code, percent, startsAt: fromUtcInput(current.startsAt), endsAt: fromUtcInput(current.endsAt),
       products: current.products, active: current.active, description: current.description,
       minMonths: Number(current.minMonths), oncePerAccount: current.oncePerAccount,
     }, `Promo code ${code} saved.`);
@@ -206,7 +196,7 @@ export function OffersPanel(props: { onNotice: (message: string) => void; onErro
     void save('/admin/offers/grant/save', {
       id: current.id || undefined, campaign: current.campaign, campaignTitle: current.campaignTitle, email: current.email,
       fullName: current.fullName, product: current.product, planCode: current.planCode, freeMonths: Number(current.freeMonths),
-      claimDeadline: fromLocalInput(current.claimDeadline), note: current.note,
+      claimDeadline: fromUtcInput(current.claimDeadline), note: current.note,
     }, `Free offer for ${current.email.trim().toLowerCase()} saved.`);
   };
 
@@ -329,8 +319,8 @@ export function OffersPanel(props: { onNotice: (message: string) => void; onErro
                 <Show when={formError()}><InlineNotification kind="error" lowContrast hideCloseButton title={formError()} /></Show>
                 <TextInput id="promo-code" labelText="Code" helperText="4 to 40 letters, digits or dashes." value={draft().code} disabled={draft().existing} onInput={(event) => { const value = event.currentTarget.value.toUpperCase(); event.currentTarget.value = value; setPromoDraft({ ...draft(), code: value }); }} />
                 <TextInput id="promo-percent" labelText="Discount (%)" type="number" min={1} max={100} step={1} value={draft().percent} onInput={(event) => setPromoDraft({ ...draft(), percent: event.currentTarget.value })} />
-                <TextInput id="promo-starts" labelText="Valid from" helperText={TIME_ZONE ? `Your time zone: ${TIME_ZONE}.` : undefined} type="datetime-local" step={1} value={draft().startsAt} onInput={(event) => setPromoDraft({ ...draft(), startsAt: event.currentTarget.value })} />
-                <TextInput id="promo-ends" labelText="Valid until" helperText="The code stops working after this time." type="datetime-local" step={1} value={draft().endsAt} onInput={(event) => setPromoDraft({ ...draft(), endsAt: event.currentTarget.value })} />
+                <TextInput id="promo-starts" labelText="Valid from" helperText="In UTC." type="datetime-local" step={1} value={draft().startsAt} onInput={(event) => setPromoDraft({ ...draft(), startsAt: event.currentTarget.value })} />
+                <TextInput id="promo-ends" labelText="Valid until" helperText="In UTC. The code stops working after this time." type="datetime-local" step={1} value={draft().endsAt} onInput={(event) => setPromoDraft({ ...draft(), endsAt: event.currentTarget.value })} />
                 <fieldset class="admin-offers__products">
                   <legend>Services</legend>
                   <For each={PRODUCTS}>
@@ -373,7 +363,7 @@ export function OffersPanel(props: { onNotice: (message: string) => void; onErro
                 <Select id="grant-months" labelText="Free months" value={draft().freeMonths} options={GRANT_MONTHS} onChange={(event) => setGrantDraft({ ...draft(), freeMonths: event.currentTarget.value })} />
                 <TextInput id="grant-campaign-title" labelText="Campaign shown to the customer" placeholder="Grok Bot Meetup Douala" value={draft().campaignTitle} onInput={(event) => setGrantDraft({ ...draft(), campaignTitle: event.currentTarget.value, campaign: draft().id ? draft().campaign : event.currentTarget.value })} />
                 <TextInput id="grant-campaign" labelText="Campaign key" helperText="Lower case and dashes. One offer per email in a campaign." value={draft().campaign} onInput={(event) => setGrantDraft({ ...draft(), campaign: event.currentTarget.value })} />
-                <TextInput id="grant-deadline" labelText="Claim before" type="datetime-local" step={1} value={draft().claimDeadline} onInput={(event) => setGrantDraft({ ...draft(), claimDeadline: event.currentTarget.value })} />
+                <TextInput id="grant-deadline" labelText="Claim before (UTC)" type="datetime-local" step={1} value={draft().claimDeadline} onInput={(event) => setGrantDraft({ ...draft(), claimDeadline: event.currentTarget.value })} />
                 <TextInput id="grant-note" labelText="Internal note (optional)" value={draft().note} onInput={(event) => setGrantDraft({ ...draft(), note: event.currentTarget.value })} />
               </div>
             )}

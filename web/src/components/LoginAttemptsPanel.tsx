@@ -7,10 +7,11 @@ import { CarbonBarChart, CarbonLineChart } from './CarbonDataVisualization';
 import { SectionHeading } from './AdminShell';
 import { StatusDot } from './StatusDot';
 import { createParts, EmptyList, ListBar, TextFilter, ZoneRefresh, ZoneRows } from './ListBar';
+import { utcDateTime } from '@/lib/utc';
 
 // Login attempts (KmerHosting/kmerhosting-supabase#44): SSH, mail, databases and the LXC panel come
 // from the per-host collectors as hourly counters; Dashboard and Admin Console sign-ins one by one.
-// Hour of day is Douala time.
+// Hour of day is UTC.
 
 const PAGE = '/admin/security/logins';
 const DAY = 1440;
@@ -138,11 +139,11 @@ export function LoginAttemptsPanel(props: { onError: (message: string) => void }
 
             <Column sm={4} md={8} lg={16} class="home-cell">
               <Layer withBackground class="dash-section home-panel">
-                <SectionHeading title="When and where" description="Attempts over the period, per hour of the day (Douala time), per service and per host." />
+                <SectionHeading title="When and where" description="Attempts over the period, per hour of the day (UTC), per service and per host." />
                 <div class="home-charts">
                   <div class="home-charts__grid">
                     <CarbonLineChart wide title={short() ? 'Attempts per hour' : 'Attempts per day'} description="All results in the period." items={over(data())} action={again(short() ? 'byTime' : 'byDay', 'the attempts chart')} />
-                    <CarbonBarChart title="Hour of the day" description="Douala time (UTC+1)." items={hours()} action={again('byHourOfDay', 'the hours of the day')} />
+                    <CarbonBarChart title="Hour of the day" description="UTC." items={hours()} action={again('byHourOfDay', 'the hours of the day')} />
                     <CarbonBarChart title="By service" description="SSH, mail ports, databases, panels." action={again('byService', 'the services')} items={data().byService.map((item) => ({ label: serviceName(String(item.key)), value: item.attempts }))} />
                     <CarbonBarChart title="By entry path" description="Port and protocol, or method and page." action={again('byEntry', 'the entry paths')} items={(data().byEntry || []).slice(0, 12).map((item) => ({ label: entryName(String(item.key)), value: item.attempts }))} />
                     <CarbonBarChart title="By host" description="Servers and portals." action={again('byHost', 'the hosts')} items={data().byHost.map((item) => ({ label: String(item.key), value: item.attempts }))} />
@@ -243,7 +244,7 @@ export function LoginAttemptsPanel(props: { onError: (message: string) => void }
                             <TableCell>
                               <StatusDot status={item.failures === item.attempts ? 'failed only' : item.failures ? 'some failed' : 'succeeded'} tone={item.failures === item.attempts ? 'error' : item.failures ? 'warning' : 'success'} />
                             </TableCell>
-                            <TableCell>{item.lastSeen ? new Date(item.lastSeen).toLocaleString() : ''}</TableCell>
+                            <TableCell>{item.lastSeen ? utcDateTime(item.lastSeen) : ''}</TableCell>
                           </TableRow>
                         )}
                       </For>

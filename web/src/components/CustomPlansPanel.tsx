@@ -5,6 +5,7 @@ import { useCanWrite } from '@/lib/permissions';
 import { TableSkeleton } from './Skeletons';
 import { createListFilter, EmptyList, ListBar } from './ListBar';
 import { State } from './StatusDot';
+import { fromUtcInput, toUtcInput } from '@/lib/utc';
 
 // LXC plans built for one customer (dash repo: lxc_custom_offers and the dashboard-lxc-offers
 // function). The customer sees the offer under "Custom plan" in the Dashboard and orders it once.
@@ -23,11 +24,6 @@ const emptyDraft: Draft = {
   id: '', email: '', name: 'Custom VPS', price: '', vcpu: '4', ramGb: '8', diskGb: '100', trafficTb: '8', snapshots: '5', features: '', expiresAt: '',
 };
 
-function toLocalInput(iso: string | null) {
-  if (!iso) return '';
-  const value = new Date(iso);
-  return new Date(value.getTime() - value.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-}
 
 const offerState = (offer: Offer) => (offer.ordered ? 'Ordered' : offer.status === 'withdrawn' ? 'Withdrawn' : offer.expiresAt && Date.parse(offer.expiresAt) <= Date.now() ? 'Expired' : 'Waiting for order');
 function OfferState(props: { offer: Offer }) {
@@ -62,7 +58,7 @@ export function CustomPlansPanel(props: { onNotice: (message: string) => void; o
   const edit = (offer: Offer) => open({
     id: offer.id, email: offer.email, name: offer.name, price: String(offer.price), vcpu: String(offer.vcpu),
     ramGb: String(offer.ramMb / 1024), diskGb: String(offer.diskGb), trafficTb: String(offer.trafficTb),
-    snapshots: String(offer.snapshots), features: offer.features.join('\n'), expiresAt: toLocalInput(offer.expiresAt),
+    snapshots: String(offer.snapshots), features: offer.features.join('\n'), expiresAt: toUtcInput(offer.expiresAt),
   });
 
   const save = async () => {
@@ -77,7 +73,7 @@ export function CustomPlansPanel(props: { onNotice: (message: string) => void; o
           id: current.id || undefined, email: current.email, name: current.name, price: Number(current.price), vcpu: Number(current.vcpu),
           ramMb: Math.round(Number(current.ramGb) * 1024), diskGb: Number(current.diskGb), trafficTb: Number(current.trafficTb),
           snapshots: Number(current.snapshots), features: current.features.split('\n').map((line) => line.trim()).filter(Boolean),
-          expiresAt: current.expiresAt ? new Date(current.expiresAt).toISOString() : null,
+          expiresAt: fromUtcInput(current.expiresAt) || null,
         },
       }));
       setDraft(null);
@@ -180,7 +176,7 @@ export function CustomPlansPanel(props: { onNotice: (message: string) => void; o
                 {field('trafficTb', 'Traffic per month (TB)', { type: 'number', min: 1 })}
                 {field('snapshots', 'Snapshots', { type: 'number', min: 0 })}
                 <TextArea id="custom-plan-features" labelText="Extra features (one per line)" rows={4} value={draft()!.features} onInput={(event) => setDraft({ ...draft()!, features: event.currentTarget.value })} />
-                {field('expiresAt', 'Offer ends (optional)', { type: 'datetime-local' })}
+                {field('expiresAt', 'Offer ends (optional, UTC)', { type: 'datetime-local' })}
               </div>
             </Show>
           </Modal>

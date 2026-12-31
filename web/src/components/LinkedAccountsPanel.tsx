@@ -6,12 +6,13 @@ import { useCanWrite } from '@/lib/permissions';
 import { countryName } from './LoginAttemptsPanel';
 import { createZone, EmptyList, ListBar, ZoneRows } from './ListBar';
 import { StatusDot } from './StatusDot';
+import { utcDay } from '@/lib/utc';
 
 // Accounts that probably belong to one person. Compared by the database when this page is opened.
 // Nothing happens automatically: the administrator decides, and can open the customer to act.
 
 const DECISIONS = { separate: 'Different people', same_person: 'Same person' } as const;
-const date = (value: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value));
+const date = (value: string) => utcDay(value);
 const has = (member: LinkedMember) => [
   member.services ? `${member.services} active ${member.services === 1 ? 'service' : 'services'}` : '', member.freeVps ? 'Free VPS' : '', member.waitlist ? 'On the waitlist' : '',
 ].filter(Boolean).join(', ') || 'None';

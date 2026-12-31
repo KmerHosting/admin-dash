@@ -8,6 +8,7 @@ import { SectionHeading } from './AdminShell';
 import { countryName } from './LoginAttemptsPanel';
 import { StatusDot } from './StatusDot';
 import { createListFilter, createParts, EmptyList, ListBar, TextFilter, ZoneRefresh, ZoneRows } from './ListBar';
+import { utcDateTime } from '@/lib/utc';
 
 // Failed sign-ups (KmerHosting/kmerhosting-supabase#44): addresses refused by the Auth hook
 // (blocked domain, invalid) and sign-up errors reported by the Dashboard (rate limit, captcha, other).
@@ -122,7 +123,7 @@ export function SignupFailuresPanel(props: { onError: (message: string) => void 
                       <For each={recent.rows()} fallback={<TableRow><TableCell colSpan={7}>No failed sign-up matches.</TableCell></TableRow>}>
                         {(row) => (
                           <TableRow>
-                            <TableCell>{new Date(row.occurredAt).toLocaleString()}</TableCell>
+                            <TableCell>{utcDateTime(row.occurredAt)}</TableCell>
                             <TableCell><strong>{row.email}</strong></TableCell>
                             <TableCell><StatusDot status={reasonName(row.reason)} tone={row.reason === 'disposable' || row.reason === 'invalid' ? 'error' : 'warning'} /></TableCell>
                             <TableCell>{row.source === 'auth_hook' ? 'Auth hook' : 'Dashboard'}</TableCell>

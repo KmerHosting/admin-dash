@@ -3,7 +3,7 @@ import { normalize, paletteResults, score, type PaletteItem } from './CommandPal
 import { clientLabel } from './OperationsPanels';
 import { centralServiceId, readableLabel, readableValue } from './ServiceAnalysis';
 import { money } from './PaymentsHealthPanel';
-import { toLocalInput } from './MaintenancePanel';
+import { fromUtcInput, toUtcInput, utcDateTime, utcMidnight } from '@/lib/utc';
 import { supportPriority } from './SupportThread';
 
 const item = (id: string, group: PaletteItem['group'], label: string, extra: Partial<PaletteItem> = {}): PaletteItem => ({ id, group, label, run: () => {}, ...extra });
@@ -65,10 +65,13 @@ describe('panels', () => {
     expect(money(5, null)).toBe('$5.00');
     expect(money(5, 'not-a-currency')).toBe('5 not-a-currency');
   });
-  test('toLocalInput', () => {
-    expect(toLocalInput(null)).toBe('');
-    expect(toLocalInput('nonsense')).toBe('');
-    expect(toLocalInput('2026-03-04T10:20:30Z')).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+  test('dates are typed and shown in UTC', () => {
+    expect(toUtcInput(null)).toBe('');
+    expect(toUtcInput('nonsense')).toBe('');
+    expect(toUtcInput('2026-03-04T10:20:30+01:00')).toBe('2026-03-04T09:20');
+    expect(fromUtcInput('2026-12-31T23:59')).toBe('2026-12-31T23:59:00.000Z');
+    expect(utcMidnight(1, Date.parse('2026-12-31T23:30:00Z'))).toBe('2027-01-01T00:00:00.000Z');
+    expect(utcDateTime('2026-12-31T23:59:00+01:00')).toBe('31 Dec 2026, 10:59 PM UTC');
   });
 });
 

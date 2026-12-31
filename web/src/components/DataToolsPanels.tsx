@@ -7,6 +7,7 @@ import { useConfirm } from './ConfirmDialog';
 import { createListFilter, createZone, EmptyList, ListBar, TextFilter, ZoneRows } from './ListBar';
 import { ExportCsvButton } from './ListTools';
 import { State } from './StatusDot';
+import { utcDay } from '@/lib/utc';
 
 // Admin tools backed by the admin-data-tools function (dash repo): debts, customer API keys,
 // newsletter subscribers, donations and spending cashback.
@@ -14,7 +15,7 @@ import { State } from './StatusDot';
 type Notify = { onNotice: (message: string) => void; onError: (message: string) => void };
 
 const usd = (micros: number | null | undefined) => `$${(Number(micros || 0) / 1_000_000).toFixed(2)}`;
-const day = (value: string | null | undefined) => (value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value)) : '—');
+const day = (value: string | null | undefined) => (value ? utcDay(value) : '—');
 const TAG: Record<string, 'blue' | 'green' | 'red' | 'gray' | 'teal' | 'magenta' | 'purple'> = {
   open: 'red', pending: 'blue', overdue: 'magenta', disputed: 'purple', cleared: 'green', written_off: 'gray',
   active: 'green', unsubscribed: 'gray', completed: 'green', failed: 'red', cancelled: 'gray', created: 'blue',

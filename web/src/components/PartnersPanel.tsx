@@ -14,6 +14,7 @@ import { StatusDot } from './StatusDot';
 import { TableSkeleton } from './Skeletons';
 import { createListFilter, EmptyList, ListBar } from './ListBar';
 import { State } from './StatusDot';
+import { utcDateTime, utcDay } from '@/lib/utc';
 
 // Partner program (dash repo: 20261126150000_partner_program.sql + partner-program function).
 // Applications from kmerhosting.com/partners/apply -> agreement (template or uploaded PDF) ->
@@ -77,7 +78,7 @@ const statusLabel = (status: string) => status.charAt(0).toUpperCase() + status.
 
 function formatDate(value: string | null | undefined, withTime = false) {
   if (!value) return '—';
-  return new Intl.DateTimeFormat('en-GB', withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }).format(new Date(value));
+  return (withTime ? utcDateTime : utcDay)(new Date(value));
 }
 
 function readAsBase64(file: File) {

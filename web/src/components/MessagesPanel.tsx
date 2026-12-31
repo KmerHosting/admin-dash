@@ -11,6 +11,7 @@ import { Refresh } from './Refresh';
 import { StatusDot } from './StatusDot';
 import { SupportThreadModal } from './SupportThread';
 import { createZone, EmptyList, ListBar, Pager, ZoneRows } from './ListBar';
+import { utcDateTime } from '@/lib/utc';
 
 // Every customer conversation: tickets, abuse reports and the emails of our mailboxes. This page only
 // follows them. The answer is written in the ticket or in the mailbox and is recognised within a minute.
@@ -21,7 +22,7 @@ const WEBMAIL = 'https://mail.kmerhosting.com/webmail/';
 const BREVO = 'https://conversations-app.brevo.com/';
 const STATES: ConversationState[] = ['to_answer', 'answered', 'done', 'hidden'];
 const errorText = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
-const dateTime = (value: string) => new Date(value).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+const dateTime = (value: string) => utcDateTime(value);
 
 export function MessagesPanel(props: { onNotice: (message: string) => void; onError: (message: string) => void; onOpenCustomer: (userId: string) => void; onOpenReports: () => void; onWaiting: (count: Waiting) => void }) {
   const [state, setState] = createSignal<ConversationState | ''>('to_answer');

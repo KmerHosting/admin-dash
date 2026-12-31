@@ -4,6 +4,7 @@ import { dataToolsRequest } from '@/lib/api';
 import { createPeriod } from '@/lib/period';
 import { createListFilter, createZone, EmptyList, ListBar, ZoneRows } from './ListBar';
 import { TruncationNotice } from './ListTools';
+import { utcDateTime } from '@/lib/utc';
 
 // Suspended accounts leave every waitlist by themselves (database rule). This is the trace that stays.
 
@@ -16,7 +17,7 @@ type Answer = { removals: Removal[]; total: number };
 const PRODUCTS: Record<string, string> = {
   'free-vps': 'Free VPS', 'kvm-vps-hosting': 'KVM VPS', 'database-hosting': 'Database Hosting', 'ssl-certificates': 'SSL certificates', 'bare-metal-server': 'Bare metal server',
 };
-const formatDate = (value: string | null) => (value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—');
+const formatDate = (value: string | null) => (value ? utcDateTime(value) : '—');
 const why = (row: Removal) => (row.reason === 'suspended_later' ? 'Account suspended while waiting' : `Suspended account tried to ${row.kind === 'request' ? 'send a request' : 'join'}`);
 
 export function WaitlistRemovalsPanel(props: { onError: (message: string) => void; onOpenCustomer: (userId: string) => void }) {
