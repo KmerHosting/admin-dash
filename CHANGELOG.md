@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.52.1](https://github.com/KmerHosting/admin-dash/compare/v0.52.0...v0.52.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* use UTC for every date and time ([#101](https://github.com/KmerHosting/admin-dash/issues/101)) ([25e23ae](https://github.com/KmerHosting/admin-dash/commit/25e23ae27dba6eb1ab235e5e5cd4ae4688e77e15)), closes [#100](https://github.com/KmerHosting/admin-dash/issues/100)
+
 ## [0.52.0](https://github.com/KmerHosting/admin-dash/compare/v0.51.0...v0.52.0) (2026-12-30)
 
 
