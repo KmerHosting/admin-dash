@@ -60,13 +60,13 @@ const READS = new Set([
   'dashboard-site-campaigns:list', 'dashboard-lxc-offers:list',
   'admin_messages', 'admin_debts', 'admin_api_keys', 'admin_newsletter', 'admin_donations', 'admin_cashback', 'admin_refunds', 'admin_ops_failures', 'admin_site_clicks', 'admin_conversion', 'admin_site_clicks_latest',
   'admin_free_vps_requests', 'admin_free_vps_waitlist', 'admin_lxc_servers', 'admin_lxc_hosts', 'admin_blocked_domains',
-  'admin_abuse_alerts', 'admin_abuse_reports', 'admin_abuse_unread', 'admin_linked_accounts', 'admin_waitlist_removals',
+  'admin_abuse_alerts', 'admin_abuse_reports', 'admin_abuse_unread', 'admin_linked_accounts', 'admin_waitlist_removals', 'admin_usage', 'admin_migration_requests',
 ]);
 /** Requests that neither change what the lists show nor are worth keeping. */
 const NEUTRAL = new Set([
   '/admin/auth/login', '/admin/auth/verify', '/admin/support/view', '/admin/support/attachment', '/admin/impersonate',
   'admin_abuse_mark_read', 'admin_abuse_report', 'admin_abuse_reports_new', 'admin_site_clicks_rows', 'admin_agreement_file',
-  'admin_message', 'admin_messages_waiting', 'admin_lxc_logs', 'admin_lxc_check', 'admin_lxc_terminal',
+  'admin_message', 'admin_messages_waiting', 'admin_migration_request', 'admin_migration_requests_new', 'admin_lxc_logs', 'admin_lxc_check', 'admin_lxc_terminal',
 ]);
 
 /** The name of the part a request belongs to, and what to do with its answer. */

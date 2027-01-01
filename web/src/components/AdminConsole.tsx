@@ -44,6 +44,8 @@ const ConversionPanel = lazy(() => import('./ConversionPanel').then((module) => 
 const LinkedAccountsPanel = lazy(() => import('./LinkedAccountsPanel').then((module) => ({ default: module.LinkedAccountsPanel })));
 const WaitlistRemovalsPanel = lazy(() => import('./WaitlistRemovalsPanel').then((module) => ({ default: module.WaitlistRemovalsPanel })));
 const ClicksPanel = lazy(() => import('./ClicksPanel').then((module) => ({ default: module.ClicksPanel })));
+const UsagePanel = lazy(() => import('./UsagePanel').then((module) => ({ default: module.UsagePanel })));
+const MigrationRequestsPanel = lazy(() => import('./MigrationRequestsPanel').then((module) => ({ default: module.MigrationRequestsPanel })));
 const SignupFailuresPanel = lazy(() => import('./SignupFailuresPanel').then((module) => ({ default: module.SignupFailuresPanel })));
 const BlockedDomainUsersPanel = lazy(() => import('./BlockedDomainUsersPanel').then((module) => ({ default: module.BlockedDomainUsersPanel })));
 const AuditLogPanel = lazy(() => import('./AuditLogPanel').then((module) => ({ default: module.AuditLogPanel })));
@@ -95,7 +97,9 @@ const sections = {
   linkedAccounts: { nav: 'Linked accounts', title: 'Linked accounts', description: 'Accounts that probably belong to one person, with the reason. For review: no account is suspended automatically.', icon: UserMultiple },
   signupFailures: { nav: 'Failed sign-ups', title: 'Failed sign-ups', description: 'Email addresses whose sign-up failed: refused by the signup guard (blocked domain, invalid) or stopped by an error (rate limit, captcha), by reason, domain and country.', icon: Security },
   conversion: { title: 'Conversion', description: 'How many people who sign up become paying customers: Chinese users, or any language or country, against all others.', icon: ChartBar },
-  siteClicks: { nav: 'Website clicks', title: 'Website clicks', description: 'Where the visits of kmerhosting.com, the blog, the documentation, the Dashboard and the LXC portal come from, and what visitors click. Known robots are left out.', icon: ChartBar },
+  usage: { title: 'Usage', description: 'How KmerHosting is found and used, and what is sold: totals only. Nobody can be searched for here.', icon: ChartBar },
+  siteClicks: { nav: 'Website clicks (history)', title: 'Website clicks', description: 'The visits and link clicks recorded before the change of method, until their deletion. Known robots are left out.', icon: ChartBar },
+  migrationRequests: { nav: 'Migration requests', title: 'Migration requests', description: 'Requests sent with the migration page of kmerhosting.com. A change of state starts nothing and sends no email.', icon: Report },
   audit: { title: 'Audit log', description: 'Who did what: administrative and security actions recorded by the platform.', icon: Report },
   oauth: { title: 'MCP connections', description: 'Review and revoke user-authorized ChatGPT, Claude and Gemini connections.', icon: Plug },
   maintenance: { title: 'Maintenance', description: 'Put the website, the customer Dashboard or the LXC platform in maintenance, with a reason and an expected return time.', icon: Construction },
@@ -104,15 +108,15 @@ const sections = {
 type SectionKey = keyof typeof sections;
 type Dialog = UserDialog;
 const navigationGroups: Array<{ label: string; icon: IconComponent; keys: SectionKey[] }> = [
-  { label: 'Operations', icon: Dash, keys: ['overview', 'failedOperations', 'siteClicks', 'conversion', 'maintenance'] },
+  { label: 'Operations', icon: Dash, keys: ['overview', 'failedOperations', 'usage', 'conversion', 'siteClicks', 'maintenance'] },
   { label: 'Customers and services', icon: UserMultiple, keys: ['users', 'services', 'partners', 'freeVps', 'lxcServers', 'lxcHosts', 'blockedDomains', 'blockedDomainUsers'] },
   { label: 'Billing', icon: Wallet, keys: ['payments', 'paymentsHealth', 'debts', 'renewals', 'offers', 'customPlans', 'referrals', 'affiliates', 'donations', 'cashback', 'refunds'] },
-  { label: 'Customer operations', icon: Email, keys: ['messages', 'support', 'events', 'activity', 'newsletter'] },
+  { label: 'Customer operations', icon: Email, keys: ['messages', 'support', 'migrationRequests', 'events', 'activity', 'newsletter'] },
   { label: 'Security and integrations', icon: Security, keys: ['security', 'abuseReports', 'abuseAlerts', 'linkedAccounts', 'loginAttempts', 'signupFailures', 'audit', 'oauth', 'apiKeys'] },
 ];
 const sideNavModeStorageKey = 'kmerhosting_admin_sidenav_mode';
 /** Sections that render one self-loading panel under the section heading. */
-const panelSections: SectionKey[] = ['payments', 'renewals', 'support', 'referrals', 'events', 'activity', 'security', 'oauth', 'messages', 'maintenance', 'debts', 'apiKeys', 'newsletter', 'donations', 'cashback', 'offers', 'customPlans', 'partners', 'affiliates', 'refunds', 'freeVps', 'lxcServers', 'abuseReports', 'abuseAlerts', 'failedOperations', 'lxcHosts', 'blockedDomains', 'blockedDomainUsers', 'loginAttempts', 'linkedAccounts', 'signupFailures', 'conversion', 'siteClicks', 'audit', 'paymentsHealth'];
+const panelSections: SectionKey[] = ['usage', 'migrationRequests', 'payments', 'renewals', 'support', 'referrals', 'events', 'activity', 'security', 'oauth', 'messages', 'maintenance', 'debts', 'apiKeys', 'newsletter', 'donations', 'cashback', 'offers', 'customPlans', 'partners', 'affiliates', 'refunds', 'freeVps', 'lxcServers', 'abuseReports', 'abuseAlerts', 'failedOperations', 'lxcHosts', 'blockedDomains', 'blockedDomainUsers', 'loginAttempts', 'linkedAccounts', 'signupFailures', 'conversion', 'siteClicks', 'audit', 'paymentsHealth'];
 /** Sidebar label: a short one where the page title is too long for the sidebar. */
 function navLabel(key: SectionKey) {
   const section: { title: string; nav?: string } = sections[key];
@@ -323,11 +327,13 @@ export function AdminConsole(props: { session: SessionResponse; onSignOut: () =>
   const loadAbuseUnread = () => { forgetPart('admin_abuse_unread'); return dataToolsRequest<{ unread: number; failuresUnread?: number }>('admin_abuse_unread').then((r) => { setAbuseUnread(r.unread); setFailuresUnread(r.failuresUnread || 0); }).catch(() => undefined); };
   // New abuse reports for the menu: read once here, then given by the reports page. No timer.
   const [newReports, setNewReports] = createSignal(0);
+  const [newMigrations, setNewMigrations] = createSignal(0);
   // Customers waiting for an answer, for the menu and the bell: with the alerts above, and from the Messages page.
   const [messages, setMessages] = createSignal({ waiting: 0, overdue: 0 });
   const loadMessages = () => dataToolsRequest<{ waiting: number; overdue: number }>('admin_messages_waiting').then(setMessages).catch(() => undefined);
-  const menuCount = (key: SectionKey) => key === 'abuseReports' ? newReports() : key === 'messages' ? messages().waiting : 0;
+  const menuCount = (key: SectionKey) => key === 'abuseReports' ? newReports() : key === 'migrationRequests' ? newMigrations() : key === 'messages' ? messages().waiting : 0;
   onMount(() => {
+    if (canWrite()) void dataToolsRequest<{ newCount: number }>('admin_migration_requests_new').then((r) => setNewMigrations(r.newCount)).catch(() => undefined);
     if (canWrite()) void dataToolsRequest<{ newCount: number }>('admin_abuse_reports_new').then((r) => setNewReports(r.newCount)).catch(() => undefined);
     void loadAbuseUnread();
     void loadMessages();
@@ -411,6 +417,8 @@ export function AdminConsole(props: { session: SessionResponse; onSignOut: () =>
       case 'linkedAccounts': return <LinkedAccountsPanel onNotice={setNotice} onError={setError} onOpenCustomer={openCustomerId} />;
       case 'signupFailures': return <SignupFailuresPanel onError={setError} />;
       case 'conversion': return <ConversionPanel onError={setError} />;
+      case 'usage': return <UsagePanel onError={setError} />;
+      case 'migrationRequests': return <MigrationRequestsPanel onNotice={setNotice} onError={setError} onOpenCustomer={openCustomerId} onNewCount={setNewMigrations} />;
       case 'siteClicks': return <ClicksPanel onError={setError} />;
       case 'refunds': return <RefundRequestsPanel onNotice={setNotice} onError={setError} />;
       case 'customPlans': return <CustomPlansPanel onNotice={setNotice} onError={setError} />;
