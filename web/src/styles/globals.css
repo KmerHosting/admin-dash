@@ -136,12 +136,16 @@ code { padding: .125rem .25rem; border-radius: .25rem; background: var(--cds-lay
 /* ---- Maintenance: one card per platform ---- */
 .admin-maintenance { display: grid; gap: 1rem; }
 .admin-maintenance .cds--inline-notification { max-inline-size: none; }
-.admin-maintenance__grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); align-items: start; }
-.admin-maintenance__card { display: grid; gap: 1rem; padding: 1.5rem; border-radius: var(--kh-radius-lg); background: var(--cds-layer-01); }
+.admin-maintenance__grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); }
+/* The description takes the spare height, so the controls line up from card to card. */
+.admin-maintenance__card { display: grid; grid-template-rows: auto 1fr; gap: 1rem; padding: 1.5rem; border-radius: var(--kh-radius-lg); background: var(--cds-layer-01); }
 .admin-maintenance__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
 .admin-maintenance__head h2 { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.4; }
 .admin-maintenance__head p, .admin-maintenance__effect { margin: 0; color: var(--cds-text-secondary); font-size: .875rem; line-height: 1.43; }
 .admin-maintenance__card .cds--btn { max-inline-size: none; inline-size: 100%; }
+.admin-maintenance__card .cds--text-area { inline-size: 100%; }
+/* The dash adds a top margin to a panel that follows another one; here the grid gap spaces them. */
+.portal-shell .portal-view .admin-maintenance__grid > .admin-maintenance__card { margin-block-start: 0; }
 
 /* ---- Promo codes, offers and banners ---- */
 .admin-offers { display: grid; gap: 1rem; }
