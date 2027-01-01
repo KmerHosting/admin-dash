@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.53.0](https://github.com/KmerHosting/admin-dash/compare/v0.52.2...v0.53.0) (2027-01-01)
+
+
+### Features
+
+* usage page and migration requests ([#106](https://github.com/KmerHosting/admin-dash/issues/106)) ([b69ba63](https://github.com/KmerHosting/admin-dash/commit/b69ba631ec35f457830746ec553dbee8d0ea4862))
+
 ## [0.52.2](https://github.com/KmerHosting/admin-dash/compare/v0.52.1...v0.52.2) (2027-01-01)
 
 
