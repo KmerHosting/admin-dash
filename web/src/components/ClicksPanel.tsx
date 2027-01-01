@@ -1,5 +1,5 @@
 import { createSignal, For, Show, type JSX } from 'solid-js';
-import { Button, Close, Layer, SkeletonText, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/carbon';
+import { Button, Close, InlineNotification, Layer, SkeletonText, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/carbon';
 import { dataToolsRequest } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
 import { bucketMinutes, bucketText, createPeriod, MAX_REPORT, timePoints, type PeriodChoice } from '@/lib/period';
@@ -8,9 +8,9 @@ import { countryName } from './LoginAttemptsPanel';
 import { createListFilter, createParts, createZone, EmptyList, ListBar, PeriodSelect, ZoneRefresh, ZoneRows } from './ListBar';
 import { Refresh } from './Refresh';
 
-// Website clicks: the first page of each visit and every link click on kmerhosting.com, its blog and
-// documentation, and how the Dashboard and the LXC portal are reached. Stored by the
-// site-clicks-ingest function (kmerhosting-supabase), which also sorts the sources into categories.
+// The former website clicks: a history that ends with the deletion of its last row, 90 days after it was
+// recorded. Nothing is added to it: visits are now counted on the Usage page, with consent and without
+// IP addresses. The addresses still in the old rows are neither shown nor searched.
 
 const DAY = 1440;
 const PAGE = 'admin_site_clicks';
@@ -24,7 +24,7 @@ const DEVICES: Record<string, string> = { desktop: 'Computer', mobile: 'Phone', 
 /** Rows of a list before "Show all". */
 const SHORT = 6;
 
-const FILTERS = { group: 'Category', source: 'Source', campaign: 'Campaign', site: 'Part', page: 'Page', country: 'Country', ip: 'IP' };
+const FILTERS = { group: 'Category', source: 'Source', campaign: 'Campaign', site: 'Part', page: 'Page', country: 'Country' };
 type FilterName = keyof typeof FILTERS;
 type Filters = Partial<Record<FilterName, string>>;
 
@@ -33,13 +33,13 @@ type Bucket = Count & { key: string };
 type Source = Bucket & { group?: string };
 type Campaign = Count & { campaign: string; source: string; medium: string };
 type ClickSummary = {
-  totals: { visits: number; clicks: number; ips: number; countries: number };
+  totals: { visits: number; clicks: number; countries: number };
   byGroup?: Bucket[]; bySource?: Source[]; byCampaign?: Campaign[]; bySite?: Bucket[]; byDay?: Bucket[];
   byPage?: Bucket[]; byTarget?: Array<{ key: string; label: string; clicks: number }>; byCountry?: Bucket[];
   byTime?: Array<Count & { key: number }>;
 };
 type ClickRow = {
-  occurred_at: string; kind: 'visit' | 'click'; page: string; label: string; target: string; source: string; ip: string | null; country: string | null; device: string;
+  occurred_at: string; kind: 'visit' | 'click'; page: string; label: string; target: string; source: string; country: string | null; device: string;
   site?: string; medium?: string; campaign?: string; term?: string; content?: string;
 };
 
@@ -64,11 +64,11 @@ export function sourceCards(summary: Pick<ClickSummary, 'byGroup' | 'bySource'>)
     .sort((a, b) => Number(PLAIN.includes(a.key)) - Number(PLAIN.includes(b.key)));
 }
 
-/** Every day of the period, also the ones without a visit. Days are those of Cameroon, as in the backend. */
+/** Every day of the period, also the ones without a visit. Days are those of UTC, as in the backend. */
 export function dayBars(rows: Bucket[], days: number, now = Date.now()) {
   const known = new Map(rows.map((row) => [row.key, row]));
   return Array.from({ length: days }, (_, index) => {
-    const date = new Date(now + 3_600_000 - (days - 1 - index) * 86_400_000);
+    const date = new Date(now - (days - 1 - index) * 86_400_000);
     const found = known.get(date.toISOString().slice(0, 10));
     return { label: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }), visits: found?.visits || 0, clicks: found?.clicks || 0 };
   });
@@ -115,14 +115,14 @@ function Panel(props: { title: string; description?: string; wide?: boolean; ref
 }
 
 /** Visits over the period as plain columns. */
-function Columns(props: { bars: Array<Count & { label: string }> }) {
+export function Columns(props: { bars: Array<Count & { label: string; title?: string }> }) {
   const max = () => Math.max(1, ...props.bars.map((bar) => bar.visits));
   return (
     <div class="clicks-columns">
       <div class="clicks-columns__top"><span>{n(max())}</span></div>
       <div class="clicks-columns__plot">
         <For each={props.bars}>
-          {(bar) => <span class="clicks-columns__bar" title={`${bar.label}: ${n(bar.visits)} visits, ${n(bar.clicks)} link clicks`}>
+          {(bar) => <span class="clicks-columns__bar" title={bar.title ?? `${bar.label}: ${n(bar.visits)} visits, ${n(bar.clicks)} link clicks`}>
             <svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true"><rect x="0" width="10" y={100 - (bar.visits / max()) * 100} height={(bar.visits / max()) * 100} /></svg>
           </span>}
         </For>
@@ -147,10 +147,10 @@ function ClicksSkeleton() {
 }
 
 /** The visits one by one. Read only when they are shown. */
-function LatestVisits(props: { body: () => Record<string, unknown>; when: () => unknown; period: PeriodChoice; onIp: (ip: string) => void; onError: (message: string) => void }) {
+function LatestVisits(props: { body: () => Record<string, unknown>; when: () => unknown; period: PeriodChoice; onError: (message: string) => void }) {
   const zone = createZone({ read: () => dataToolsRequest<{ rows: ClickRow[] }>('admin_site_clicks_latest', props.body()), when: () => props.when(), onError: (message) => props.onError(message), message: 'Unable to load the latest visits.' });
   const list = createListFilter(() => zone.data()?.rows ?? [], {
-    text: (row) => [row.source, row.campaign, row.medium, row.page, row.label, row.target, row.ip, countryName(row.country)].filter(Boolean).join(' '),
+    text: (row) => [row.source, row.campaign, row.medium, row.page, row.label, row.target, countryName(row.country)].filter(Boolean).join(' '),
     facets: [
       { id: 'kind', all: 'Visits and clicks', value: (row) => row.kind, text: (value) => (value === 'visit' ? 'Visits' : 'Link clicks') },
       { id: 'site', all: 'All parts', value: (row) => row.site, text: (value) => SITES[value] ?? value },
@@ -159,11 +159,11 @@ function LatestVisits(props: { body: () => Record<string, unknown>; when: () => 
   });
   return (
     <>
-      <ListBar id="clicks-latest" part="admin_site_clicks_latest" label="the latest visits" list={list} search="Source, page, link or IP" onRefresh={zone.load} />
-      <ZoneRows zone={zone} columns={7} label="the latest visits" empty={!list.rows().length} emptyList={<EmptyList label="visits" period={props.period} list={list} />}>
+      <ListBar id="clicks-latest" part="admin_site_clicks_latest" label="the latest visits" list={list} search="Source, page or link" onRefresh={zone.load} />
+      <ZoneRows zone={zone} columns={6} label="the latest visits" empty={!list.rows().length} emptyList={<EmptyList label="visits" period={props.period} list={list} />}>
         <TableContainer>
           <Table size="sm" aria-label="Latest visits">
-            <TableHead><TableRow><TableHeader>Time</TableHeader><TableHeader>Source</TableHeader><TableHeader>Page</TableHeader><TableHeader>Link clicked</TableHeader><TableHeader>IP</TableHeader><TableHeader>Country</TableHeader><TableHeader>Device</TableHeader></TableRow></TableHead>
+            <TableHead><TableRow><TableHeader>Time</TableHeader><TableHeader>Source</TableHeader><TableHeader>Page</TableHeader><TableHeader>Link clicked</TableHeader><TableHeader>Country</TableHeader><TableHeader>Device</TableHeader></TableRow></TableHead>
             <TableBody>
               <For each={list.rows()}>
                 {(row) => (
@@ -172,7 +172,6 @@ function LatestVisits(props: { body: () => Record<string, unknown>; when: () => 
                     <TableCell>{row.source}<Show when={row.campaign || row.medium}><span class="table-secondary">{[row.campaign, row.medium].filter(Boolean).join(', ')}</span></Show></TableCell>
                     <TableCell>{row.page}<Show when={row.site && row.site !== 'website'}><span class="table-secondary">{SITES[row.site!] ?? row.site}</span></Show></TableCell>
                     <TableCell>{row.kind === 'visit' ? 'Opened the site' : <>{row.label || shortTarget(row.target)}<span class="table-secondary">{shortTarget(row.target)}</span></>}</TableCell>
-                    <TableCell><Show when={row.ip}>{(ip) => <button type="button" class="clicks-link" onClick={() => props.onIp(ip())}>{ip()}</button>}</Show></TableCell>
                     <TableCell>{countryName(row.country)}</TableCell>
                     <TableCell>{DEVICES[row.device] || row.device}</TableCell>
                   </TableRow>
@@ -187,7 +186,7 @@ function LatestVisits(props: { body: () => Record<string, unknown>; when: () => 
 }
 
 export function ClicksPanel(props: { onError: (message: string) => void }) {
-  const period = createPeriod('clicks', { anyTime: false, max: MAX_REPORT });
+  const period = createPeriod('clicks', { anyTime: false, max: MAX_REPORT, start: MAX_REPORT });
   const [filters, setFilters] = createSignal<Filters>({});
   const [latestOpen, setLatestOpen] = createSignal(false);
   const [exporting, setExporting] = createSignal(false);
@@ -213,8 +212,8 @@ export function ClicksPanel(props: { onError: (message: string) => void }) {
     setExporting(true);
     try {
       const { rows } = await dataToolsRequest<{ rows: ClickRow[] }>('admin_site_clicks_rows', body());
-      downloadCsv('website-clicks', ['Time (UTC)', 'Type', 'Part', 'Source', 'UTM medium', 'UTM campaign', 'UTM term', 'UTM content', 'Page', 'Link', 'Link text', 'IP', 'Country', 'Device'],
-        rows.map((row) => [row.occurred_at, row.kind, row.site || '', row.source, row.medium || '', row.campaign || '', row.term || '', row.content || '', row.page, row.target, row.label, row.ip || '', row.country || '', row.device]));
+      downloadCsv('website-clicks', ['Time (UTC)', 'Type', 'Part', 'Source', 'UTM medium', 'UTM campaign', 'UTM term', 'UTM content', 'Page', 'Link', 'Link text', 'Country', 'Device'],
+        rows.map((row) => [row.occurred_at, row.kind, row.site || '', row.source, row.medium || '', row.campaign || '', row.term || '', row.content || '', row.page, row.target, row.label, row.country || '', row.device]));
     } catch (error) {
       failed(error, 'Unable to export the website clicks.');
     } finally {
@@ -231,6 +230,7 @@ export function ClicksPanel(props: { onError: (message: string) => void }) {
 
   return (
     <div class="clicks" aria-busy={loading()}>
+      <InlineNotification kind="info" lowContrast hideCloseButton title="History" subtitle="No new visit is recorded here. Each row is deleted 90 days after it was recorded, then this page stays empty. Visits are now counted on the Usage page, by another method: the two are not comparable." />
       <div class="clicks-bar">
         <PeriodSelect id="clicks-period" period={period} />
         <Refresh part={PAGE} label="website clicks" onRefresh={parts.load} />
@@ -257,7 +257,6 @@ export function ClicksPanel(props: { onError: (message: string) => void }) {
                 <For each={[
                   { label: 'Visits', value: data().totals.visits },
                   { label: 'Link clicks', value: data().totals.clicks },
-                  { label: 'Visitors (IP addresses)', value: data().totals.ips },
                   { label: 'Countries', value: data().totals.countries },
                 ]}>{(figure) => <div class="clicks-figure"><dt>{figure.label}</dt><dd>{n(figure.value)}</dd></div>}</For>
               </dl>
@@ -307,14 +306,14 @@ export function ClicksPanel(props: { onError: (message: string) => void }) {
               </Layer>
 
               <div class="clicks-panels">
-                <Panel wide title={`Visits per ${bucketText(bucket())}`} description={bucket() < DAY ? 'Your local time.' : 'Cameroon time.'} refresh={again(bucket() < DAY ? 'byTime' : 'byDay', 'the visits chart')}><Columns bars={bars(data())} /></Panel>
+                <Panel wide title={`Visits per ${bucketText(bucket())}`} description={bucket() < DAY ? 'UTC.' : 'Days in UTC.'} refresh={again(bucket() < DAY ? 'byTime' : 'byDay', 'the visits chart')}><Columns bars={bars(data())} /></Panel>
                 <Panel title="Pages" description="Visits and link clicks." refresh={again('byPage', 'pages')}>
                   <BarList rows={(data().byPage ?? []).map((item) => ({ text: item.key, title: item.key, value: item.visits + item.clicks, active: filters().page === item.key, onPick: () => pick('page', item.key) }))} />
                 </Panel>
                 <Panel title="Links clicked" description="Where the clicks lead." refresh={again('byTarget', 'links clicked')}>
                   <BarList rows={(data().byTarget ?? []).map((item) => ({ text: item.label || shortTarget(item.key), hint: item.label ? shortTarget(item.key) : undefined, title: item.key, value: item.clicks }))} />
                 </Panel>
-                <Panel title="Countries" description="Visits, from the IP address." refresh={again('byCountry', 'countries')}>
+                <Panel title="Countries" description="Visits." refresh={again('byCountry', 'countries')}>
                   <BarList rows={(data().byCountry ?? []).map((item) => ({ text: countryName(item.key), value: item.visits, active: filters().country === item.key, onPick: item.key ? () => pick('country', item.key) : undefined }))} />
                 </Panel>
                 <Panel title="Parts of KmerHosting" description="Visits by the part they started on." refresh={again('bySite', 'the parts of KmerHosting')}>
@@ -327,8 +326,8 @@ export function ClicksPanel(props: { onError: (message: string) => void }) {
       </Show>
 
       <Layer withBackground class="dash-section home-panel">
-        <SectionHeading title="Latest visits" description="The most recent visits and link clicks. IP addresses are kept 90 days." action={<Button kind="tertiary" size="sm" aria-expanded={latestOpen()} onClick={() => setLatestOpen((open) => !open)}>{latestOpen() ? 'Hide' : 'Show'}</Button>} />
-        <Show when={latestOpen()}><LatestVisits body={body} when={question} period={period} onIp={(ip) => pick('ip', ip)} onError={props.onError} /></Show>
+        <SectionHeading title="Latest visits" description="The last visits and link clicks that were recorded." action={<Button kind="tertiary" size="sm" aria-expanded={latestOpen()} onClick={() => setLatestOpen((open) => !open)}>{latestOpen() ? 'Hide' : 'Show'}</Button>} />
+        <Show when={latestOpen()}><LatestVisits body={body} when={question} period={period} onError={props.onError} /></Show>
       </Layer>
     </div>
   );

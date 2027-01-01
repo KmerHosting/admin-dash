@@ -14,7 +14,7 @@ test('shares are short and never divide by zero', () => {
   expect([share(1, 3), share(1, 1000), share(0, 10), share(0, 0)]).toEqual(['33%', '<1%', '0%', '0%']);
 });
 
-test('every day of the period has a column, in Cameroon time', () => {
-  const bars = dayBars([{ key: '2026-12-27', visits: 4, clicks: 1 }], 3, Date.parse('2026-12-26T23:30:00Z'));
+test('every day of the period has a column, in UTC', () => {
+  const bars = dayBars([{ key: '2026-12-27', visits: 4, clicks: 1 }], 3, Date.parse('2026-12-27T00:30:00Z'));
   expect(bars.map((bar) => [bar.label, bar.visits])).toEqual([['Dec 25', 0], ['Dec 26', 0], ['Dec 27', 4]]);
 });

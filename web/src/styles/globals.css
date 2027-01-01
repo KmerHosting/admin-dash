@@ -363,6 +363,7 @@ code { padding: .125rem .25rem; border-radius: .25rem; background: var(--cds-lay
 .report-fields li, .report-fields dd { line-height: 1.5; }
 .report-address { font-family: 'Roboto Mono', monospace; font-size: .8125rem; overflow-wrap: anywhere; }
 .report-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.usage-note { margin-block-start: .75rem; }
 @media (max-width: 42rem) { .report-fields { grid-template-columns: 1fr; gap: .25rem; } .report-fields dd { margin-block-end: .5rem; } }
 /* ---- Messages (MessagesPanel) ---- */
 .message-hint { margin-block-end: 1rem; }
