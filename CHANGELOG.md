@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.52.2](https://github.com/KmerHosting/admin-dash/compare/v0.52.1...v0.52.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* same size and alignment for the maintenance cards ([#103](https://github.com/KmerHosting/admin-dash/issues/103)) ([b5f14a2](https://github.com/KmerHosting/admin-dash/commit/b5f14a2e7749380296eb4d427f8a9709c59452b9))
+
 ## [0.52.1](https://github.com/KmerHosting/admin-dash/compare/v0.52.0...v0.52.1) (2026-12-31)
 
 
