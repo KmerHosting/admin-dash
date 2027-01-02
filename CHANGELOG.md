@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.55.0](https://github.com/KmerHosting/admin-dash/compare/v0.54.0...v0.55.0) (2027-01-02)
+
+
+### Features
+
+* fraud protection page and yearly Shared Hosting banner text ([#114](https://github.com/KmerHosting/admin-dash/issues/114)) ([79ad4bd](https://github.com/KmerHosting/admin-dash/commit/79ad4bdfb3ea256718ba93f8b25575df03367a49))
+
 ## [0.54.0](https://github.com/KmerHosting/admin-dash/compare/v0.53.0...v0.54.0) (2027-01-02)
 
 
