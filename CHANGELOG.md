@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.54.0](https://github.com/KmerHosting/admin-dash/compare/v0.53.0...v0.54.0) (2027-01-02)
+
+
+### Features
+
+* show the blog search and article titles on the Usage page ([#109](https://github.com/KmerHosting/admin-dash/issues/109)) ([ed280cd](https://github.com/KmerHosting/admin-dash/commit/ed280cdcb67884e44a4b36ee8591ba7478f5914b))
+
 ## [0.53.0](https://github.com/KmerHosting/admin-dash/compare/v0.52.2...v0.53.0) (2027-01-01)
 
 
