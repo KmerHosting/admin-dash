@@ -231,15 +231,15 @@ export function StatusModal(props: BaseProps & { user: AdminUser | null }) {
     setBusy(true); setError(null);
     try {
       const result = await authRequest<{ emailSent: boolean }>('/admin/users/status', { userId: user.id, status, reason: reason() });
-      props.onComplete(`${status === 'suspended' ? 'Customer suspended and sessions revoked.' : 'Customer reactivated.'}${result.emailSent ? ' Email notification sent.' : ' Email notification failed.'}`);
+      props.onComplete(`${status === 'suspended' ? 'Customer suspended and sessions revoked.' : 'Customer reactivated.'}${result.emailSent ? ' The customer gets an email within a minute.' : ' Email notification failed.'}`);
       setReason('');
     } catch (requestError) { setError(requestError instanceof Error ? requestError.message : 'Unable to change account status.'); }
     finally { setBusy(false); }
   };
   return (
     <Modal open={props.open} danger={nextStatus() === 'suspended'} modalHeading={nextStatus() === 'suspended' ? 'Suspend customer' : 'Reactivate customer'} primaryButtonText={busy() ? 'Applying…' : nextStatus() === 'suspended' ? 'Suspend account' : 'Reactivate account'} secondaryButtonText="Cancel" onRequestClose={() => props.onClose()} onRequestSubmit={() => void submit()} primaryButtonDisabled={busy() || !props.user || reason().length < 5}>
-      <p class="admin-modal-intro">{nextStatus() === 'suspended' ? 'All active sessions will be revoked immediately. Services are not deleted.' : 'The customer will be able to sign in again.'}</p>
-      <TextArea id="status-reason" labelText="Reason" value={reason()} onInput={(event) => setReason(event.currentTarget.value)} />
+      <p class="admin-modal-intro">{nextStatus() === 'suspended' ? 'The sessions are closed and the hosting stops; nothing is deleted. VPS keep running until you stop them in LXC servers. The customer gets an email from abuse@kmerhosting.com and can write to support within 48 hours.' : 'The customer can sign in again, gets an email, and the fraud protection leaves the account alone.'}</p>
+      <TextArea id="status-reason" labelText="Reason (the customer does not see it)" value={reason()} onInput={(event) => setReason(event.currentTarget.value)} />
       <ErrorNotice error={error()} />
     </Modal>
   );
