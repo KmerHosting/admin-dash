@@ -1,6 +1,8 @@
 // What the Usage page shows (admin-data-tools admin_usage): totals of the visitors who accepted audience
 // measurement, and business totals from the real orders. Never a person, an address or a session.
 
+import { ARTICLE_TITLES } from './article-titles';
+
 export type Metric = { events: number; sessions: number } | 'masked';
 export type ReportRow = { surface?: string; k1: string; k2?: string; k3?: string; metrics: Record<string, Metric> };
 export type Report = { rows: ReportRow[]; masked: number; more: number };
@@ -49,8 +51,10 @@ const WORDS: Record<string, string> = {
 /** "payment_failed" reads "Payment failed". */
 export const word = (value: string) => WORDS[value] ?? value.replace(/[_-]/g, ' ').replace(/^./, (letter) => letter.toUpperCase());
 const language = (code: string) => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) || code; } catch { return code; } };
-/** "da-b01" is the guide B01. */
-const guide = (key: string) => (/^da-[abc]\d\d$/.test(key) ? `Guide ${key.slice(3).toUpperCase()}` : word(key));
+/** The title of an article; its key when the list does not know it yet. */
+const guide = (key: string) => ARTICLE_TITLES[key] ?? (key.startsWith('a-') ? `New article (${key})` : key === 'other' ? 'Other article' : word(key));
+/** The place of the result that a reader chose. */
+const PLACES: Record<string, string> = { '1': 'First result', '2to3': '2nd or 3rd', '4to10': '4th to 10th', gt10: 'After the 10th' };
 const layout = (value = '') => { const [device, version] = value.split(' '); return [DEVICES[device] ?? device, version].filter(Boolean).join(', '); };
 
 type Column = { metric: string; text: string; /** Actions instead of sessions. */ events?: boolean };
@@ -76,6 +80,8 @@ export const TABLES: Record<SectionId, Table[]> = {
       { metric: 'plan', text: 'Chose a plan' }, { metric: 'checkout', text: 'Started an order' }, { metric: 'ordered', text: 'Order accepted' }, { metric: 'migration', text: 'Migration request' }] },
     { report: 'article_locale', title: 'Guides by language', heads: ['Guide', 'Language'], name: (row) => [guide(row.k1), language(row.k2 ?? '')], columns: [{ metric: 'view', text: 'Visits' }, { metric: 'read_50', text: '50% read' }, { metric: 'read_90', text: '90% read' }, { metric: 'cta', text: 'Offer opened' }] },
     { report: 'cta', title: 'Links to an offer', heads: ['Guide', 'Place'], name: (row) => [guide(row.k1), word(row.k2 ?? '')], columns: [{ metric: 'cta', text: 'Visits' }, { metric: 'cta', text: 'Clicks', events: true }] },
+    { report: 'search', title: 'Blog search', description: 'The words typed are never sent, so they are not here. A search with results but no click is not counted.', heads: ['Language'], name: one(language), columns: [{ metric: 'open', text: 'Opened the search' }, { metric: 'select', text: 'Chose a result' }, { metric: 'empty', text: 'Found nothing' }, { metric: 'empty', text: 'Searches with no result', events: true }] },
+    { report: 'search_results', title: 'Result chosen in the blog search', description: 'A good search puts the right article first.', heads: ['Place in the list'], name: one((value) => PLACES[value] ?? value), columns: [{ metric: 'select', text: 'Visits' }, { metric: 'select', text: 'Choices', events: true }] },
   ],
   interface: [
     { report: 'route', title: 'Pages', heads: ['Part', 'Page'], name: placed, columns: [{ metric: 'view', text: 'Visits' }, { metric: 'view', text: 'Views', events: true }, { metric: 'exit', text: 'Left from here' }, { metric: 'error', text: 'With an error' }] },
