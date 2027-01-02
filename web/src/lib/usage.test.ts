@@ -54,3 +54,14 @@ test('the export has the same hidden figures as the page', () => {
   expect(rows).toContainEqual(['Acquisition', 'Sources', 'Google', 'Order accepted', 'hidden', 0, 'A', 'B']);
   expect(rows).toContainEqual(['Acquisition', 'From visit to order', 'Website', 'Chose a plan', 'hidden', 0, 'A', 'B']);
 });
+
+test('the blog search: languages, places and titles in plain words', () => {
+  const [articles] = TABLES.content;
+  const search = TABLES.content.find((table) => table.report === 'search')!;
+  const places = TABLES.content.find((table) => table.report === 'search_results')!;
+  const rows = { current: { search: { rows: [{ k1: 'fr', metrics: { open: { events: 30, sessions: 20 }, empty: { events: 12, sessions: 10 } } }], masked: 0, more: 0 } }, previous: {} };
+  expect(lines(search, rows)[0]).toMatchObject({ name: ['French'], cells: [{ now: 20 }, { now: 0 }, { now: 10 }, { now: 12 }] });
+  expect(['1', '2to3', '4to10', 'gt10'].map((k1) => places.name({ k1, metrics: {} })[0])).toEqual(['First result', '2nd or 3rd', '4th to 10th', 'After the 10th']);
+  expect(articles.name({ k1: 'da-b03', metrics: {} })).toEqual(['How to Deploy a Vite Project Without a VPS']);
+  expect(articles.name({ k1: 'a-00000000', metrics: {} })).toEqual(['New article (a-00000000)']);
+});
