@@ -41,6 +41,7 @@ const FailedOperationsPanel = lazy(() => import('./FailedOperationsPanel').then(
 const BlockedDomainsPanel = lazy(() => import('./BlockedDomainsPanel').then((module) => ({ default: module.BlockedDomainsPanel })));
 const LoginAttemptsPanel = lazy(() => import('./LoginAttemptsPanel').then((module) => ({ default: module.LoginAttemptsPanel })));
 const ConversionPanel = lazy(() => import('./ConversionPanel').then((module) => ({ default: module.ConversionPanel })));
+const ProtectionPanel = lazy(() => import('./ProtectionPanel').then((module) => ({ default: module.ProtectionPanel })));
 const LinkedAccountsPanel = lazy(() => import('./LinkedAccountsPanel').then((module) => ({ default: module.LinkedAccountsPanel })));
 const WaitlistRemovalsPanel = lazy(() => import('./WaitlistRemovalsPanel').then((module) => ({ default: module.WaitlistRemovalsPanel })));
 const ClicksPanel = lazy(() => import('./ClicksPanel').then((module) => ({ default: module.ClicksPanel })));
@@ -94,7 +95,8 @@ const sections = {
   activity: { title: 'Delivery activity', description: 'System reminders and outbound emails, with those that failed.', icon: Activity },
   security: { title: 'Active sessions', description: 'Inspect and revoke active customer Supabase Auth sessions.', icon: Locked },
   loginAttempts: { nav: 'Login attempts', title: 'Login attempts', description: 'Every sign-in attempt on the servers (SSH, mail, databases, LXC panel) and on the Dashboard and Admin Console, by country, hour, service, host, IP and username.', icon: Security },
-  linkedAccounts: { nav: 'Linked accounts', title: 'Linked accounts', description: 'Accounts that probably belong to one person, with the reason. For review: no account is suspended automatically.', icon: UserMultiple },
+  protection: { nav: 'Fraud protection', title: 'Fraud protection', description: 'Accounts whose orders are held or that are suspended for a probable abuse, the figures and the settings. Check each account and decide.', icon: Security },
+  linkedAccounts: { nav: 'Linked accounts', title: 'Linked accounts', description: 'Accounts that probably belong to one person, with the reason. For review. Accounts linked to a suspended one are also in Fraud protection.', icon: UserMultiple },
   signupFailures: { nav: 'Failed sign-ups', title: 'Failed sign-ups', description: 'Email addresses whose sign-up failed: refused by the signup guard (blocked domain, invalid) or stopped by an error (rate limit, captcha), by reason, domain and country.', icon: Security },
   conversion: { title: 'Conversion', description: 'How many people who sign up become paying customers: Chinese users, or any language or country, against all others.', icon: ChartBar },
   usage: { title: 'Usage', description: 'How KmerHosting is found and used, and what is sold: totals only. Nobody can be searched for here.', icon: ChartBar },
@@ -112,11 +114,11 @@ const navigationGroups: Array<{ label: string; icon: IconComponent; keys: Sectio
   { label: 'Customers and services', icon: UserMultiple, keys: ['users', 'services', 'partners', 'freeVps', 'lxcServers', 'lxcHosts', 'blockedDomains', 'blockedDomainUsers'] },
   { label: 'Billing', icon: Wallet, keys: ['payments', 'paymentsHealth', 'debts', 'renewals', 'offers', 'customPlans', 'referrals', 'affiliates', 'donations', 'cashback', 'refunds'] },
   { label: 'Customer operations', icon: Email, keys: ['messages', 'support', 'migrationRequests', 'events', 'activity', 'newsletter'] },
-  { label: 'Security and integrations', icon: Security, keys: ['security', 'abuseReports', 'abuseAlerts', 'linkedAccounts', 'loginAttempts', 'signupFailures', 'audit', 'oauth', 'apiKeys'] },
+  { label: 'Security and integrations', icon: Security, keys: ['security', 'protection', 'abuseReports', 'abuseAlerts', 'linkedAccounts', 'loginAttempts', 'signupFailures', 'audit', 'oauth', 'apiKeys'] },
 ];
 const sideNavModeStorageKey = 'kmerhosting_admin_sidenav_mode';
 /** Sections that render one self-loading panel under the section heading. */
-const panelSections: SectionKey[] = ['usage', 'migrationRequests', 'payments', 'renewals', 'support', 'referrals', 'events', 'activity', 'security', 'oauth', 'messages', 'maintenance', 'debts', 'apiKeys', 'newsletter', 'donations', 'cashback', 'offers', 'customPlans', 'partners', 'affiliates', 'refunds', 'freeVps', 'lxcServers', 'abuseReports', 'abuseAlerts', 'failedOperations', 'lxcHosts', 'blockedDomains', 'blockedDomainUsers', 'loginAttempts', 'linkedAccounts', 'signupFailures', 'conversion', 'siteClicks', 'audit', 'paymentsHealth'];
+const panelSections: SectionKey[] = ['usage', 'protection', 'migrationRequests', 'payments', 'renewals', 'support', 'referrals', 'events', 'activity', 'security', 'oauth', 'messages', 'maintenance', 'debts', 'apiKeys', 'newsletter', 'donations', 'cashback', 'offers', 'customPlans', 'partners', 'affiliates', 'refunds', 'freeVps', 'lxcServers', 'abuseReports', 'abuseAlerts', 'failedOperations', 'lxcHosts', 'blockedDomains', 'blockedDomainUsers', 'loginAttempts', 'linkedAccounts', 'signupFailures', 'conversion', 'siteClicks', 'audit', 'paymentsHealth'];
 /** Sidebar label: a short one where the page title is too long for the sidebar. */
 function navLabel(key: SectionKey) {
   const section: { title: string; nav?: string } = sections[key];
@@ -324,14 +326,15 @@ export function AdminConsole(props: { session: SessionResponse; onSignOut: () =>
   // console is on screen, and when the notifications are opened (in-app only, never email).
   const [abuseUnread, setAbuseUnread] = createSignal(0);
   const [failuresUnread, setFailuresUnread] = createSignal(0);
-  const loadAbuseUnread = () => { forgetPart('admin_abuse_unread'); return dataToolsRequest<{ unread: number; failuresUnread?: number }>('admin_abuse_unread').then((r) => { setAbuseUnread(r.unread); setFailuresUnread(r.failuresUnread || 0); }).catch(() => undefined); };
+  const [protectionWaiting, setProtectionWaiting] = createSignal(0);
+  const loadAbuseUnread = () => { forgetPart('admin_abuse_unread'); return dataToolsRequest<{ unread: number; failuresUnread?: number; protectionWaiting?: number }>('admin_abuse_unread').then((r) => { setAbuseUnread(r.unread); setFailuresUnread(r.failuresUnread || 0); setProtectionWaiting(r.protectionWaiting || 0); }).catch(() => undefined); };
   // New abuse reports for the menu: read once here, then given by the reports page. No timer.
   const [newReports, setNewReports] = createSignal(0);
   const [newMigrations, setNewMigrations] = createSignal(0);
   // Customers waiting for an answer, for the menu and the bell: with the alerts above, and from the Messages page.
   const [messages, setMessages] = createSignal({ waiting: 0, overdue: 0 });
   const loadMessages = () => dataToolsRequest<{ waiting: number; overdue: number }>('admin_messages_waiting').then(setMessages).catch(() => undefined);
-  const menuCount = (key: SectionKey) => key === 'abuseReports' ? newReports() : key === 'migrationRequests' ? newMigrations() : key === 'messages' ? messages().waiting : 0;
+  const menuCount = (key: SectionKey) => key === 'abuseReports' ? newReports() : key === 'migrationRequests' ? newMigrations() : key === 'messages' ? messages().waiting : key === 'protection' ? protectionWaiting() : 0;
   onMount(() => {
     if (canWrite()) void dataToolsRequest<{ newCount: number }>('admin_migration_requests_new').then((r) => setNewMigrations(r.newCount)).catch(() => undefined);
     if (canWrite()) void dataToolsRequest<{ newCount: number }>('admin_abuse_reports_new').then((r) => setNewReports(r.newCount)).catch(() => undefined);
@@ -363,15 +366,17 @@ export function AdminConsole(props: { session: SessionResponse; onSignOut: () =>
     const late: AttentionItem = { id: 'messages', title: 'Customers waiting too long', detail: 'Messages without an answer after the time we promise.', count: messages().overdue, onOpen: () => { setActiveHeaderPanel(null); navigate('messages'); } };
     const abuse: AttentionItem = { id: 'abuse', title: 'New abuse alerts', detail: 'Suspicious traffic on customer LXC servers, to verify.', count: abuseUnread(), onOpen: () => { setActiveHeaderPanel(null); navigate('abuseAlerts'); } };
     const failures: AttentionItem = { id: 'failures', title: 'Failed operations', detail: 'They failed again after the automatic retry.', count: failuresUnread(), onOpen: () => { setActiveHeaderPanel(null); navigate('failedOperations'); } };
+    const protection: AttentionItem = { id: 'protection', title: 'Accounts to check', detail: 'Orders held or account suspended by the fraud protection.', count: protectionWaiting(), onOpen: () => { setActiveHeaderPanel(null); navigate('protection'); } };
     return current ? [
       late,
+      protection,
       failures,
       abuse,
       { id: 'support', title: 'Open support requests', detail: 'Requests waiting for an answer or not closed.', count: current.overview.openSupportTickets, onOpen: () => { setActiveHeaderPanel(null); navigate('support'); } },
       { id: 'failed', title: 'Failed top-ups in 30 days', detail: 'Payments that did not complete.', count: current.overview.failedTopups30d, onOpen: () => { setActiveHeaderPanel(null); navigate('paymentsHealth'); } },
       { id: 'warnings', title: 'Warning events in 30 days', detail: 'Customer-facing warnings sent by the products.', count: current.overview.warningEvents30d, onOpen: () => { setActiveHeaderPanel(null); navigate('events'); } },
       { id: 'suspended', title: 'Suspended customers', detail: 'Accounts that cannot use their services.', count: current.overview.suspendedCustomers, onOpen: () => { setActiveHeaderPanel(null); navigate('users'); } },
-    ] : [late, failures, abuse];
+    ] : [late, protection, failures, abuse];
   });
   const attentionCount = () => attention().filter((item) => item.count > 0).length;
   const paletteItems = createMemo<PaletteItem[]>(() => [
@@ -414,6 +419,7 @@ export function AdminConsole(props: { session: SessionResponse; onSignOut: () =>
       case 'blockedDomainUsers': return <BlockedDomainUsersPanel onError={setError} />;
       case 'blockedDomains': return <BlockedDomainsPanel onNotice={setNotice} onError={setError} />;
       case 'loginAttempts': return <LoginAttemptsPanel onError={setError} />;
+      case 'protection': return <ProtectionPanel onNotice={setNotice} onError={setError} onOpenCustomer={openCustomerId} onChanged={() => void loadAbuseUnread()} />;
       case 'linkedAccounts': return <LinkedAccountsPanel onNotice={setNotice} onError={setError} onOpenCustomer={openCustomerId} />;
       case 'signupFailures': return <SignupFailuresPanel onError={setError} />;
       case 'conversion': return <ConversionPanel onError={setError} />;

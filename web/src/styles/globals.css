@@ -520,3 +520,7 @@ code { padding: .125rem .25rem; border-radius: .25rem; background: var(--cds-lay
   .admin-funnel__row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem 1rem; }
   .admin-funnel__row > :first-child { grid-column: 1 / -1; }
 }
+
+/* Fraud protection: the settings form, with room between the text, the fields and the buttons. */
+.protection-settings { display: grid; gap: 1rem; }
+.protection-settings .admin-form-stack { max-inline-size: 32rem; }
